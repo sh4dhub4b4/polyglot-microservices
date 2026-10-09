@@ -21,14 +21,12 @@ def upgrade() -> None:
     # Extensions for UUID and LTree
     op.execute('CREATE EXTENSION IF NOT EXISTS "ltree";')
 
-    # Enums
+    # Enums — let op.create_table handle the types to avoid double-creation
     user_role_enum = postgresql.ENUM('ADMIN', 'FACULTY', 'STUDENT', name='userrole')
     tenant_type_enum = postgresql.ENUM('UNIVERSITY', 'DEPARTMENT', 'COURSE', name='tenanttype')
     enrollment_status_enum = postgresql.ENUM('ACTIVE', 'DROPPED', 'COMPLETED', name='enrollmentstatus')
 
-    user_role_enum.create(op.get_bind(), checkfirst=True)
-    tenant_type_enum.create(op.get_bind(), checkfirst=True)
-    enrollment_status_enum.create(op.get_bind(), checkfirst=True)
+    # ponytail: explicit .create() removed — create_table's before_create creates types
 
     # 1. Tenants
     op.create_table(

@@ -100,7 +100,7 @@ def handle_batch_task(task: dict, task_id: str):
     """
     Original batch execution flow (unchanged).
     Used when mode is 'batch' or unspecified.
-    Flow: Provision pod → HTTP POST to pod → Collect result → Publish via Redis
+    Flow: Provision pod -> HTTP POST to pod -> Collect result -> Publish via Redis
     """
     try:
         task = resolve_pod_catalog(task)
@@ -142,7 +142,7 @@ def handle_batch_task(task: dict, task_id: str):
         publish_status(task_id, "completed", "Execution finished successfully", extra=exec_res)
     except Exception as e:
         error_msg = f"Orchestrator error: {str(e)}"
-        print(f"❌ [BATCH] {error_msg}")
+        print(f"[BATCH ERROR] {error_msg}")
         traceback.print_exc()
         extra_data = {}
         if pod_name:
@@ -167,7 +167,7 @@ async def handle_interactive_task(task: dict, task_id: str):
     """
     New interactive execution flow.
     Used when mode is 'interactive'.
-    Flow: Provision pod → WebSocket to pod → Relay stdin/stdout via Redis PubSub
+    Flow: Provision pod -> WebSocket to pod -> Relay stdin/stdout via Redis PubSub
     """
     pod_name = None
     try:
@@ -215,7 +215,7 @@ async def handle_interactive_task(task: dict, task_id: str):
         publish_status(task_id, "error", str(e))
     except Exception as e:
         error_msg = f"Orchestrator error: {str(e)}"
-        print(f"❌ [INTERACTIVE] {error_msg}")
+        print(f"[INTERACTIVE ERROR] {error_msg}")
         traceback.print_exc()
         extra_data = {}
         if pod_name:
@@ -238,7 +238,7 @@ async def handle_interactive_task(task: dict, task_id: str):
 
 
 async def run_worker_async():
-    print("👷 Orchestrator Worker started. Listening for tasks on 'execution_queue'...")
+    print("[ORCH] Orchestrator Worker started. Listening for tasks on 'execution_queue'...")
     
     # Bounded Semaphore to limit concurrent executions (Backpressure)
     MAX_CONCURRENT_TASKS = int(os.getenv("MAX_CONCURRENT_TASKS", "50"))
@@ -253,22 +253,22 @@ async def run_worker_async():
                 if not task_id:
                     return
                     
-                print(f"📥 Received execution task: {task_id}")
+                print(f"[TASK] Received execution task: {task_id}")
                 
                 # Route based on execution mode
                 mode = task.get("mode", "batch")
                 
                 if mode == "interactive":
-                    print(f"🔌 [INTERACTIVE] Routing task {task_id} to WebSocket relay...")
+                    print(f"[INTERACTIVE] Routing task {task_id} to WebSocket relay...")
                     await handle_interactive_task(task, task_id)
                 else:
-                    print(f"📦 [BATCH] Routing task {task_id} to HTTP executor...")
+                    print(f"[BATCH] Routing task {task_id} to HTTP executor...")
                     # Since handle_batch_task is synchronous, we run it in a threadpool to not block the async event loop
                     await asyncio.to_thread(handle_batch_task, task, task_id)
                 
             except Exception as e:
                 error_str = str(e)
-                print(f"❌ Error processing task: {error_str}")
+                print(f"[ERROR] Error processing task: {error_str}")
                 if 'task_id' in locals() and task_id:
                     publish_status(task_id, "error", f"Worker Execution Error: {error_str}")
 
@@ -286,7 +286,7 @@ async def run_worker_async():
             asyncio.create_task(process_task(task_data))
             
         except Exception as e:
-            print(f"❌ Error in worker main loop: {str(e)}")
+            print(f"[ERROR] Error in worker main loop: {str(e)}")
             await asyncio.sleep(2) # Cooldown in case of repeated rapid failures
 
 def run_worker():

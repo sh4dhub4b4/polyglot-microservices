@@ -1,6 +1,7 @@
 import { useWorkspaceStore } from '../store/workspaceStore';
 
-const WS_BASE = `ws://${window.location.host}`;
+const WS_PROTOCOL = window.location.protocol === 'https:' ? 'wss:' : 'ws:';
+const WS_BASE = `${WS_PROTOCOL}//${window.location.host}`;
 
 export class WasmExecutor {
   private pyodide: any = null;

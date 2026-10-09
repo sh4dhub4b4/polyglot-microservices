@@ -1,11 +1,9 @@
-from fastapi import APIRouter, Depends, HTTPException, status
-from sqlalchemy.orm import Session
-from pydantic import BaseModel, EmailStr
+from fastapi import APIRouter, HTTPException, status
+from pydantic import BaseModel
 from uuid6 import uuid7
 
-from infrastructure.database import SessionLocal
-from infrastructure.orm_models import UserORM, UserRole, TenantORM, TenantType
-from sqlalchemy_utils import Ltree
+from infrastructure.supabase_client import get_client, get_one
+from infrastructure.orm_models import UserRole, TenantType
 from use_cases.auth_service import (
     hash_password,
     verify_password,
@@ -38,92 +36,77 @@ class TokenResponse(BaseModel):
     display_name: str
 
 
-def get_db():
-    db = SessionLocal()
-    try:
-        yield db
-    finally:
-        db.close()
-
-
 @router.post("/login",
     response_model=TokenResponse,
-    summary="Login with email and password",
-    description="Authenticates a user and returns a JWT access token along with user details. The token should be passed as `Bearer <token>` in the `Authorization` header for subsequent requests.")
-def login(body: LoginRequest, db: Session = Depends(get_db)):
-    user = db.query(UserORM).filter(UserORM.email == body.email).first()
-    if not user:
+    summary="Login with email and password")
+def login(body: LoginRequest):
+    client = get_client()
+    result = client.table("users").select("*").eq("email", body.email).limit(1).execute()
+    if not result.data:
         raise HTTPException(status_code=401, detail="Invalid email or password.")
-
-    if not user.hashed_password:
+    user = result.data[0]
+    if not user.get("hashed_password"):
         raise HTTPException(status_code=401, detail="Password login not enabled for this account. Use SSO.")
-
-    if not verify_password(body.password, user.hashed_password):
+    if not verify_password(body.password, user["hashed_password"]):
         raise HTTPException(status_code=401, detail="Invalid email or password.")
-
-    token = create_access_token(user.id, user.role.value, user.tenant_id)
+    token = create_access_token(user["id"], user["role"], user["tenant_id"])
     return TokenResponse(
         access_token=token,
-        user_id=str(user.id),
-        role=user.role.value,
-        tenant_id=str(user.tenant_id),
-        display_name=user.display_name or user.email,
+        user_id=str(user["id"]),
+        role=user["role"],
+        tenant_id=str(user["tenant_id"]),
+        display_name=user.get("display_name") or user["email"],
     )
 
 
 @router.post("/register",
     response_model=TokenResponse,
     status_code=201,
-    summary="Register a new user",
-    description="""
-    Creates a new user account with the specified role.
-    If no tenant_id is provided, a new tenant is automatically created for the user's domain.
-    On success, returns a JWT access token and user details.
-    """)
-def register(body: RegisterRequest, db: Session = Depends(get_db)):
-    existing = db.query(UserORM).filter(UserORM.email == body.email).first()
-    if existing:
+    summary="Register a new user")
+def register(body: RegisterRequest):
+    client = get_client()
+    existing = client.table("users").select("*").eq("email", body.email).limit(1).execute()
+    if existing.data:
         raise HTTPException(status_code=409, detail="Email already registered.")
 
     if body.tenant_id:
-        tenant = db.query(TenantORM).filter(TenantORM.id == body.tenant_id).first()
-        if not tenant:
+        tenant = client.table("tenants").select("*").eq("id", body.tenant_id).limit(1).execute()
+        if not tenant.data:
             raise HTTPException(status_code=404, detail="Tenant not found.")
-        tenant_id = tenant.id
-        tenant_path = tenant.path
+        t = tenant.data[0]
+        tenant_id = t["id"]
+        tenant_path = t["path"]
     else:
-        tenant_path = Ltree(body.email.split("@")[-1].replace(".", "_"))
-        default_tenant = TenantORM(
-            id=uuid7(),
-            name=body.email.split("@")[-1],
-            type=TenantType.UNIVERSITY,
-            compute_credits=500.0,
-            subscription_tier="Starter",
-            path=tenant_path,
-        )
-        db.add(default_tenant)
-        db.commit()
-        db.refresh(default_tenant)
-        tenant_id = default_tenant.id
+        domain = body.email.split("@")[-1].replace(".", "_")
+        path = domain
+        tid = str(uuid7())
+        client.table("tenants").insert({
+            "id": tid,
+            "name": body.email.split("@")[-1],
+            "type": TenantType.UNIVERSITY.value,
+            "path": path,
+            "compute_credits": 500.0,
+            "subscription_tier": "Starter",
+        }).execute()
+        tenant_id = tid
+        tenant_path = path
 
-    user = UserORM(
-        id=uuid7(),
-        email=body.email,
-        display_name=body.display_name or body.email.split("@")[0],
-        role=body.role,
-        tenant_id=tenant_id,
-        tenant_path=tenant_path,
-        hashed_password=hash_password(body.password),
-    )
-    db.add(user)
-    db.commit()
-    db.refresh(user)
+    uid = str(uuid7())
+    client.table("users").insert({
+        "id": uid,
+        "email": body.email,
+        "display_name": body.display_name or body.email.split("@")[0],
+        "role": body.role.value,
+        "tenant_id": tenant_id,
+        "tenant_path": tenant_path,
+        "hashed_password": hash_password(body.password),
+    }).execute()
 
-    token = create_access_token(user.id, user.role.value, user.tenant_id)
+    token = create_access_token(uid, body.role.value, tenant_id)
     return TokenResponse(
         access_token=token,
-        user_id=str(user.id),
-        role=user.role.value,
-        tenant_id=str(user.tenant_id),
-        display_name=user.display_name or user.email,
+        user_id=uid,
+        role=body.role.value,
+        tenant_id=str(tenant_id),
+        display_name=body.display_name or body.email.split("@")[0],
     )

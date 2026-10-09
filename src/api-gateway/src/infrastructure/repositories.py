@@ -1,65 +1,51 @@
 from typing import Optional
 from uuid import UUID
-from sqlalchemy.orm import Session
-from domain.entities import CourseOffering, Enrollment
-from infrastructure.orm_models import CourseOfferingORM, EnrollmentORM
+from domain.entities import CourseOffering, Enrollment, EnrollmentStatus
 from use_cases.ports import CourseOfferingRepository, EnrollmentRepository
+from infrastructure.supabase_client import get_client
 
-class SQLCourseOfferingRepository(CourseOfferingRepository):
-    def __init__(self, db_session: Session):
-        self.db = db_session
 
+class SupabaseCourseOfferingRepository(CourseOfferingRepository):
     def get_by_id(self, offering_id: UUID) -> Optional[CourseOffering]:
-        orm = self.db.query(CourseOfferingORM).filter(CourseOfferingORM.id == offering_id).first()
-        if not orm:
+        result = get_client().table("course_offerings").select("*").eq("id", str(offering_id)).limit(1).execute()  # type: ignore
+        if not result.data:
             return None
+        r = result.data[0]
         return CourseOffering(
-            id=orm.id,
-            course_catalog_id=orm.course_catalog_id,
-            semester_id=orm.semester_id,
-            faculty_id=orm.faculty_id,
-            section_number=orm.section_number,
-            max_capacity=orm.max_capacity
+            id=r["id"],
+            course_catalog_id=r["course_catalog_id"],
+            semester_id=r["semester_id"],
+            faculty_id=r["faculty_id"],
+            section_number=r["section_number"],
+            max_capacity=r["max_capacity"],
         )
 
     def get_active_enrollment_count(self, offering_id: UUID) -> int:
-        from domain.entities import EnrollmentStatus
-        return self.db.query(EnrollmentORM).filter(
-            EnrollmentORM.course_offering_id == offering_id,
-            EnrollmentORM.status == EnrollmentStatus.ACTIVE
-        ).count()
+        result = get_client().table("enrollments").select("*", count="exact").eq("course_offering_id", str(offering_id)).eq("status", EnrollmentStatus.ACTIVE.value).execute()  # type: ignore
+        return result.count if result.count is not None else len(result.data)
 
-class SQLEnrollmentRepository(EnrollmentRepository):
-    def __init__(self, db_session: Session):
-        self.db = db_session
 
+class SupabaseEnrollmentRepository(EnrollmentRepository):
     def get_by_student_and_offering(self, student_id: UUID, offering_id: UUID) -> Optional[Enrollment]:
-        orm = self.db.query(EnrollmentORM).filter(
-            EnrollmentORM.student_id == student_id,
-            EnrollmentORM.course_offering_id == offering_id
-        ).first()
-        
-        if not orm:
+        result = get_client().table("enrollments").select("*").eq("student_id", str(student_id)).eq("course_offering_id", str(offering_id)).limit(1).execute()  # type: ignore
+        if not result.data:
             return None
-            
+        r = result.data[0]
         return Enrollment(
-            id=orm.id,
-            student_id=orm.student_id,
-            course_offering_id=orm.course_offering_id,
-            status=orm.status,
-            enrollment_date=orm.enrollment_date,
-            dropped_date=orm.dropped_date
+            id=r["id"],
+            student_id=r["student_id"],
+            course_offering_id=r["course_offering_id"],
+            status=EnrollmentStatus(r["status"].upper()) if r.get("status") else EnrollmentStatus.ACTIVE,
+            enrollment_date=r.get("enrollment_date"),
+            dropped_date=r.get("dropped_date"),
         )
 
     def save(self, enrollment: Enrollment) -> None:
-        # Translate Domain Entity back to DB ORM for saving
-        orm = EnrollmentORM(
-            id=enrollment.id,
-            student_id=enrollment.student_id,
-            course_offering_id=enrollment.course_offering_id,
-            status=enrollment.status,
-            enrollment_date=enrollment.enrollment_date,
-            dropped_date=enrollment.dropped_date
-        )
-        self.db.add(orm)
-        self.db.commit()
+        get_client().table("enrollments").insert({
+            "id": str(enrollment.id),
+            "student_id": str(enrollment.student_id),
+            "course_offering_id": str(enrollment.course_offering_id),
+            "status": enrollment.status.value.lower(),
+            "enrollment_date": enrollment.enrollment_date.isoformat(),
+            "dropped_date": enrollment.dropped_date.isoformat() if enrollment.dropped_date else None,
+        }).execute()  # type: ignore

@@ -38,12 +38,12 @@ class WebSocketRelayAdapter:
         import subprocess
         import socket
         
-        is_dev = os.getenv("ENV") == "development"
+        is_dev = os.getenv("ENV") in ("development", "dev_local")
         host = pod_ip
-        port = 8080
+        port = int(os.getenv("LOCAL_ENGINE_PORT", "8081"))
         proxy_proc = None
 
-        if is_dev:
+        if is_dev and os.getenv("ENV") == "development":
             # Dynamically bind a port for proxying Windows Host -> K8s Pod
             s = socket.socket()
             s.bind(('', 0))

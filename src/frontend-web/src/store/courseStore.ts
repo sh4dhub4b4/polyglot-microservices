@@ -7,6 +7,9 @@ export interface Course {
   section_number: string;
   faculty_id: string;
   enrollment_id?: string;
+  course_code?: string;
+  course_title?: string;
+  semester_name?: string;
 }
 
 export interface Assignment {

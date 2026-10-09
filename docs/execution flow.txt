@@ -1,0 +1,212 @@
+Read these files and trace the EXACT execution flow for both batch and interactive modes. I need to understand what happens step by step when a student submits code, including all Redis channels, PubSub topics, and how the gateway communicates with the orchestrator and engine.
+
+Read these key files completely:
+1. `src/api-gateway/src/presentation/execution_ws.py` - the main WebSocket handler
+2. `src/environment-orchestrator/src/worker.py` - the orchestrator worker
+3. `src/environment-orchestrator/src/adapters/k8s_provisioner_adapter.py` - how engine pods are created
+4. `src/api-gateway/src/infrastructure/database.py` - DB connection config
+5. `src/environment-orchestrator/src/main.py` (or whatever the main entry point is)
+
+Return:
+1. EXACT Redis channels used (execution_queue, task_status_*, etc.)
+2. How batch mode flows: frontend → gateway → Redis → orchestrator → engine → result → PubSub → gateway → frontend
+3. How interactive mode differs from batch
+4. Does the gateway EVER directly connect to the engine? Or only through Redis/orchestrator?
+5. What environment variables does each component read?
+6. Is there any direct WebSocket relay between gateway and engine (for interactive mode)?
+7. The exact Redis PubSub pattern used for sending results back
+Thought: 239ms
+Let me read all the requested files to trace the execution flow.
+→Read src\api-gateway\src\presentation\execution_ws.py 
+→Read src\environment-orchestrator\src\worker.py 
+→Read src\environment-orchestrator\src\adapters\k8s_provisioner_adapter.py 
+→Read src\api-gateway\src\infrastructure\database.py 
+✱Glob "src/environment-orchestrator/src/main.py" (1 match)
+Thought: 248ms
+Now let me read the remaining files I need.
+→Read src\environment-orchestrator\src\main.py 
+✱Glob "src/environment-orchestrator/src/adapters/ws_relay_adapter.py" (1 match)
+✱Glob "src/environment-orchestrator/src/adapters/http_executor_adapter.py" (1 match)
+✱Glob "src/environment-orchestrator/src/services/execution_service.py" (1 match)
+Thought: 216ms
+Let me read the remaining key files.
+→Read src\environment-orchestrator\src\adapters\ws_relay_adapter.py 
+→Read src\environment-orchestrator\src\adapters\http_executor_adapter.py 
+→Read src\environment-orchestrator\src\services\execution_service.py 
+→Read src\api-gateway\src\use_cases\local_executor.py 
+→Read src\api-gateway\src\use_cases\wasm_router.py 
+Thought: 213ms
+Now let me also check the Redis lock adapter and any other env vars I might be missing.
+→Read src\environment-orchestrator\src\adapters\redis_lock_adapter.py 
+✱Grep "os\.getenv" in src\api-gateway (6 matches)
+✱Grep "os\.getenv" in src\environment-orchestrator (11 matches)
+Thought: 366ms
+Now I have everything I need. Let me trace the complete execution flow.
+Here's the complete traced execution flow.
+1. ALL EXACT Redis Channels & Keys
+Channel / Key	Type	Direction
+execution_queue	List (RPUSH/BLPOP)	Gateway → Orchestrator
+task_status_{task_id}	PubSub	Orchestrator → Gateway
+task_stdin_{task_id}	PubSub	Gateway → Orchestrator
+pod_catalog:{env_type}	String (GET)	Pre-populated cache
+lease:{pod_name}	String (SET NX EX)	Lock mechanism
+2. BATCH MODE — Full Step-by-Step Flow
+Frontend                    API Gateway                   Redis                      Orchestrator Worker              Engine Pod
+────────                    ───────────                   ─────                      ──────────────────              ──────────
+1. WS connect to /ws/execute
+2. Send JSON payload ───────→
+                            3. Accept WS
+                            4. Generate task_id (uuid4)
+                            5. Inject task_id into payload
+                            6. Validate JWT (or dev bypass)
+                            7. DB check: custom pod enrollment
+                            8. Subscribe to PubSub
+                               task_status_{task_id} ──────→ [subscribed]
+                            9. Send {"status":"queued"} ────→ 1. Frontend sees "queued"
+                            10. WASM lightweight check ── if lightweight:
+                               execute_local() in-thread ──→ Result back on WS directly. DONE.
+                               _deduct_credits()
+                               return
+                            11. RPUSH execution_queue ─────→ [task in list]
+                                                                  12. BLPOP execution_queue ──→ [task popped]
+                                                                  13. resolve_pod_catalog()
+                                                                      GET pod_catalog:{env_type}
+                                                                  14. PUBLISH task_status_{task_id} "provisioning" ──→ [sub] gateway → WS → frontend
+                                                                  15. provision_sandbox()
+                                                                      ├─ Fast path: list pre-warmed pods
+                                                                      │   label selector: app=pre-warmed-sandbox,env_type={X}
+                                                                      │   acquire_lock(lease:{pod_name})
+                                                                      └─ Slow path: create_namespaced_pod()
+                                                                         Wait for readiness (25s poll)
+                                                                  16. PUBLISH task_status_{task_id} "executing" ──→ [sub] gateway → WS → frontend
+                                                                  17. execute_code() via HttpExecutorAdapter
+                                                                      ├─ Get pod IP from K8s
+                                                                      ├─ HTTP POST http://{pod_ip}:8080/api/v1/execute
+                                                                      │   Body: {language, source_code, stdin_data, files}
+                                                                      └─ Wait for response (120s timeout, 3 retries)
+                                                                          └─ Engine executes, returns JSON {stdout, stderr, exit_code, ...}
+                                                                  18. PUBLISH task_status_{task_id} "completed" + result ──→ [sub] gateway → WS → frontend
+                                                                  19. cleanup_pod() — delete pod
+                                                                  20. release_lock(lease:{pod_name})
+                            23. WS send_json(result) ──────→ 24. Frontend sees "completed"
+                            24. _deduct_credits() — synchronous DB write
+                            25. Unsubscribe + close pubsub
+Key details:
+- The gateway sends {"status":"queued"} immediately, then task_status_{task_id} messages flow back via PubSub.
+- Status flow: queued → provisioning → executing → completed (or error).
+- The worker runs handle_batch_task in asyncio.to_thread() (threadpool) because it's synchronous.
+- Credits are deducted in the gateway after receiving terminal status. Formula: max(0.01, (exec_time_ms / 1000) * base_cost).
+3. INTERACTIVE MODE — How It Differs
+Frontend                    API Gateway                   Redis                      Orchestrator Worker              Engine Pod
+────────                    ───────────                   ─────                      ──────────────────              ──────────
+1. WS connect + payload (mode="interactive")
+                            2-10 same as batch (JWT, catalog, subscribe)
+                            11. RPUSH execution_queue ─────→ [task]
+                                                                  12. BLPOP ──→ [task]
+                                                                  13-15 Same provisioning as batch
+                                                                  16. PUBLISH "executing" ──→ gateway → frontend
+                                                                  17. Get pod IP (retry 10x)
+                                                                  18. ws_relay.relay_session()
+                                                                      ├─ websockets.connect(ws://{pod_ip}:8080/ws/execute)
+                                                                      ├─ Send initial payload to pod: {language, source_code, files, stdin_data}
+                                                                      ├─ Subscribe to Redis: task_stdin_{task_id}
+                                                                      ├─ PUBLISH task_status_{task_id} "executing"
+                                                                      │
+                                                                      ├─ CONCURRENT TASKS:
+                                                                      │   forward_pod_output():
+                                                                      │     for msg from pod WS:
+                                                                      │       PUBLISH task_status_{task_id} {data}
+                                                                      │       if terminal status → completed.set()
+                                                                      │
+                                                                      │   forward_user_stdin():
+                                                                      │     for msg from Redis task_stdin_{task_id}:
+                                                                      │       ws.send(msg) → to pod
+                                                                      │
+                                                                      ├─ Wait for completed event (120s timeout)
+                                                                      └─ Cleanup: cancel stdin task, close WS, unsubscribe
+                            ← PUBLISH task_status updates ──┘
+                            19. Gateway runs concurrent tasks:
+                                forward_status_to_frontend():
+                                  for msg in pubsub.listen():
+                                    WS.send_json(update) → frontend
+                                    if terminal → return
+
+                                forward_stdin_to_worker():
+                                  for msg from frontend WS:
+                                    Redis PUBLISH task_stdin_{task_id} → worker consumes
+                                    On disconnect: PUBLISH {close_stdin: true}
+                            20. Cleanup: cancel stdin task, unsub
+                            21. _deduct_credits() if completed
+Interactive vs Batch differences:
+Aspect	Batch
+Engine communication	HTTP POST → response
+Data flow	One-shot request/response
+Stdin relay	Included in initial HTTP POST body
+Redis channels used	task_status_{task_id} only
+Gateway async pattern	Single async for loop on pubsub
+Worker execution	asyncio.to_thread(handle_batch_task)
+Timeout	120s per HTTP call (tenacity retry)
+Terminal statuses	completed, error
+WASM bypass	Yes (if lightweight)
+4. Does the Gateway EVER Directly Connect to the Engine?
+No. Never. The gateway has zero direct connectivity to engine pods. The architecture is:
+Frontend ←WS→ API Gateway ←Redis PubSub→ Orchestrator Worker ←HTTP/WS→ Engine Pod
+The gateway only talks to:
+- Frontend (WebSocket)
+- PostgreSQL (SQLAlchemy for auth, billing, enrollment checks)
+- Redis (PubSub subscribe/publish, list push)
+The orchestrator worker is the only component that connects to K8s pods (via HTTP or WebSocket). In dev mode, it uses kubectl port-forward to tunnel to pods from the host machine.
+5. Environment Variables by Component
+API Gateway (src/api-gateway)
+Variable	Default
+REDIS_HOST	redis-svc.eci-system.svc.cluster.local
+ENV	production
+SKIP_LIGHTWEIGHT	0
+DATABASE_URL	postgresql://postgres:postgres@127.0.0.1:5432/polyglot
+JWT_SECRET_KEY	dev-secret-key-change-in-production
+JWT_EXPIRE_MINUTES	480
+Environment Orchestrator (src/environment-orchestrator)
+Variable	Default
+REDIS_HOST	redis-svc.eci-system.svc.cluster.local
+MAX_CONCURRENT_TASKS	50
+ENV	(none)
+IMAGE_REGISTRY	"" (empty)
+CPP_ENGINE_TAG	latest
+DEBUG_MODE	false
+6. Is There Any Direct WebSocket Relay Between Gateway and Engine?
+No. There is no direct WebSocket between gateway and engine. In interactive mode the WebSocket connections are:
+1. Frontend ↔ API Gateway: Standard browser WebSocket at /ws/execute
+2. Orchestrator Worker ↔ Engine Pod: websockets library connects to ws://{pod_ip}:8080/ws/execute
+These two WebSocket connections are bridged through Redis PubSub, not directly relayed:
+Frontend ←WS→ Gateway ←Redis: task_status_{id} + task_stdin_{id}→ Worker ←WS→ Engine Pod
+The gateway never sees the pod IP. The worker never sees the frontend socket. Redis is the only connective tissue.
+7. The Exact Redis PubSub Pattern for Results
+The pattern is simple and consistent across both modes:
+Publishing side (orchestrator worker / ws_relay_adapter):
+redis_client.publish(f"task_status_{task_id}", json.dumps(payload))
+Subscribing side (api-gateway):
+pubsub = redis_client.pubsub()
+await pubsub.subscribe(f"task_status_{task_id}")
+async for message in pubsub.listen():
+    if message["type"] == "message":
+        update = json.loads(message["data"])
+        await websocket.send_json(update)  # forward to frontend
+Payload format for results:
+{
+  "status": "completed",           // or "error", "provisioning", "executing", "compile_error", "timeout"
+  "message": "...",                // human-readable
+  "stdout": "...",                 // only on completed (batch: from HTTP response; interactive: from pod WS)
+  "stderr": "...",                 // only on completed
+  "exit_code": 0,                  // only on completed
+  "execution_time_ms": 123.45,     // only on completed
+  "pod_name": "sandbox-...",       // on executing/completed
+  "engine_status": "...",          // if extra dict has key "status" it gets remapped
+  "postmortem_data": {...}         // only on error (pod logs + /tmp contents)
+}
+For interactive mode, each message from the pod WebSocket is published as-is on task_status_{task_id} — the gateway just forwards whatever JSON the engine sends. Terminal statuses are: completed, compile_error, timeout, error.
+The stdin channel (interactive only) mirrors the same pattern in reverse:
+# Gateway publishes:
+redis_client.publish(f"task_stdin_{task_id}", json.dumps(input_payload))
+
+# Worker subscribes:
+await pubsub.subscribe(f"task_stdin_{task_id}")

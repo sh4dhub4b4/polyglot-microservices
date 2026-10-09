@@ -38,7 +38,7 @@ class HttpExecutorAdapter(IEngineClient):
 
         is_dev = os.getenv("ENV") == "development"
         host = pod_ip
-        port = 8080
+        port = int(os.getenv("LOCAL_ENGINE_PORT", "8081"))
         proxy_proc = None
 
         if is_dev and pod_name:

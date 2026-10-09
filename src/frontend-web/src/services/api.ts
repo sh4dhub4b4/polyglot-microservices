@@ -59,6 +59,13 @@ class ApiClient {
     });
   }
 
+  createCourseBody(body: any) {
+    return this.request<any>('/academic/teacher/courses', {
+      method: 'POST',
+      body: JSON.stringify(body),
+    });
+  }
+
   createAssignment(body: any) {
     return this.request<any>('/academic/teacher/assignments', {
       method: 'POST',
@@ -80,6 +87,201 @@ class ApiClient {
   // ─── Billing ───
   getBillingCredits() {
     return this.request<any>('/academic/billing/credits');
+  }
+
+  // ─── Gradebook & Analytics ───
+  getGradebook(courseId: string) {
+    return this.request<any>(`/academic/teacher/courses/${courseId}/gradebook`);
+  }
+
+  getCourseAnalytics(courseId: string) {
+    return this.request<any>(`/academic/teacher/courses/${courseId}/analytics`);
+  }
+
+  // ─── Course Catalog ───
+  listCatalog() {
+    return this.request<any[]>('/academic/catalog');
+  }
+
+  createCatalogEntry(body: any) {
+    return this.request<any>('/academic/catalog', {
+      method: 'POST',
+      body: JSON.stringify(body),
+    });
+  }
+
+  updateCatalogEntry(id: string, body: any) {
+    return this.request<any>(`/academic/catalog/${id}`, {
+      method: 'PATCH',
+      body: JSON.stringify(body),
+    });
+  }
+
+  deleteCatalogEntry(id: string) {
+    return this.request<any>(`/academic/catalog/${id}`, {
+      method: 'DELETE',
+    });
+  }
+
+  // ─── Semesters ───
+  listSemesters() {
+    return this.request<any[]>('/academic/semesters');
+  }
+
+  createSemester(body: any) {
+    return this.request<any>('/academic/semesters', {
+      method: 'POST',
+      body: JSON.stringify(body),
+    });
+  }
+
+  // ─── Announcements ───
+  getTeacherAnnouncements(courseId: string) {
+    return this.request<any[]>(`/academic/teacher/courses/${courseId}/announcements`);
+  }
+
+  getStudentAnnouncements(courseId: string) {
+    return this.request<any[]>(`/academic/student/courses/${courseId}/announcements`);
+  }
+
+  postAnnouncement(courseId: string, title: string, body: string) {
+    return this.request<any>(`/academic/teacher/courses/${courseId}/announcements`, {
+      method: 'POST',
+      body: JSON.stringify({ title, body }),
+    });
+  }
+
+  deleteAnnouncement(annId: string) {
+    return this.request<any>(`/academic/teacher/announcements/${annId}`, {
+      method: 'DELETE',
+    });
+  }
+
+  // ─── Student Enrollment ───
+  enrollInCourse(courseOfferingId: string) {
+    return this.request<any>('/academic/student/enroll', {
+      method: 'POST',
+      body: JSON.stringify({ course_offering_id: courseOfferingId }),
+    });
+  }
+
+  dropEnrollment(enrollmentId: string) {
+    return this.request<any>(`/academic/student/enroll/${enrollmentId}`, {
+      method: 'DELETE',
+    });
+  }
+
+  getStudentGrades() {
+    return this.request<any>('/academic/student/grades');
+  }
+
+  // ─── Teacher Roster ───
+  getCourseRoster(courseId: string) {
+    return this.request<any>(`/academic/teacher/courses/${courseId}/roster`);
+  }
+
+  enrollStudentInCourse(courseId: string, studentId: string) {
+    return this.request<any>(`/academic/teacher/courses/${courseId}/enroll`, {
+      method: 'POST',
+      body: JSON.stringify({ student_id: studentId }),
+    });
+  }
+
+  // ─── Teacher Assignments (all) ───
+  getTeacherAssignments() {
+    return this.request<any[]>('/academic/teacher/assignments');
+  }
+
+  updateAssignment(assignmentId: string, body: any) {
+    return this.request<any>(`/academic/teacher/assignments/${assignmentId}`, {
+      method: 'PATCH',
+      body: JSON.stringify(body),
+    });
+  }
+
+  deleteAssignment(assignmentId: string) {
+    return this.request<any>(`/academic/teacher/assignments/${assignmentId}`, {
+      method: 'DELETE',
+    });
+  }
+
+  // ─── Course Modules ───
+  getTeacherModules(courseId: string) {
+    return this.request<any[]>(`/academic/teacher/courses/${courseId}/modules`);
+  }
+
+  createModule(courseId: string, body: any) {
+    return this.request<any>(`/academic/teacher/courses/${courseId}/modules`, {
+      method: 'POST', body: JSON.stringify(body),
+    });
+  }
+
+  updateModule(courseId: string, moduleId: string, body: any) {
+    return this.request<any>(`/academic/teacher/courses/${courseId}/modules/${moduleId}`, {
+      method: 'PATCH', body: JSON.stringify(body),
+    });
+  }
+
+  deleteModule(courseId: string, moduleId: string) {
+    return this.request<any>(`/academic/teacher/courses/${courseId}/modules/${moduleId}`, {
+      method: 'DELETE',
+    });
+  }
+
+  getStudentModules(courseId: string) {
+    return this.request<any[]>(`/academic/student/courses/${courseId}/modules`);
+  }
+
+  // ─── Exams ───
+  getTeacherExams() { return this.request<any[]>('/academic/teacher/exams'); }
+  createExam(body: any) { return this.request<any>('/academic/teacher/exams', { method: 'POST', body: JSON.stringify(body) }); }
+  getExamDetail(examId: string) { return this.request<any>(`/academic/teacher/exams/${examId}`); }
+  updateExam(examId: string, body: any) { return this.request<any>(`/academic/teacher/exams/${examId}`, { method: 'PATCH', body: JSON.stringify(body) }); }
+  deleteExam(examId: string) { return this.request<any>(`/academic/teacher/exams/${examId}`, { method: 'DELETE' }); }
+  addExamQuestion(examId: string, body: any) { return this.request<any>(`/academic/teacher/exams/${examId}/questions`, { method: 'POST', body: JSON.stringify(body) }); }
+  getExamQuestions(examId: string) { return this.request<any[]>(`/academic/teacher/exams/${examId}/questions`); }
+  updateExamQuestion(examId: string, qid: string, body: any) { return this.request<any>(`/academic/teacher/exams/${examId}/questions/${qid}`, { method: 'PATCH', body: JSON.stringify(body) }); }
+  deleteExamQuestion(examId: string, qid: string) { return this.request<any>(`/academic/teacher/exams/${examId}/questions/${qid}`, { method: 'DELETE' }); }
+  getExamSessions(examId: string) { return this.request<any[]>(`/academic/teacher/exams/${examId}/sessions`); }
+  getStudentExams() { return this.request<any[]>('/academic/student/exams'); }
+  startExam(examId: string) { return this.request<any>(`/academic/student/exams/${examId}/start`, { method: 'POST' }); }
+  getExamSession(examId: string) { return this.request<any>(`/academic/student/exams/${examId}/session`); }
+  submitExamAnswer(examId: string, body: any) { return this.request<any>(`/academic/student/exams/${examId}/submit`, { method: 'POST', body: JSON.stringify(body) }); }
+  finishExam(examId: string) { return this.request<any>(`/academic/student/exams/${examId}/finish`, { method: 'POST' }); }
+  getExamResults(examId: string) { return this.request<any>(`/academic/student/exams/${examId}/results`); }
+
+  // ─── Progress ───
+  getStudentProgress() { return this.request<any>('/academic/student/progress'); }
+  getCourseProgress(courseId: string) { return this.request<any>(`/academic/teacher/courses/${courseId}/progress`); }
+  getFacultyProgressOverview() { return this.request<any[]>('/academic/teacher/progress/overview'); }
+
+  // ─── Advanced Analytics ───
+  getAtRiskStudents(courseId: string) { return this.request<any>(`/academic/teacher/courses/${courseId}/analytics/at-risk`); }
+  getQuestionDifficulty(courseId: string) { return this.request<any>(`/academic/teacher/courses/${courseId}/analytics/difficulty`); }
+
+  // ─── Resources ───
+  getTeacherResources(courseId: string) { return this.request<any[]>(`/academic/teacher/courses/${courseId}/resources`); }
+  addResource(courseId: string, body: any) { return this.request<any>(`/academic/teacher/courses/${courseId}/resources`, { method: 'POST', body: JSON.stringify(body) }); }
+  deleteResource(courseId: string, resourceId: string) { return this.request<any>(`/academic/teacher/courses/${courseId}/resources/${resourceId}`, { method: 'DELETE' }); }
+  getStudentResources(courseId: string) { return this.request<any[]>(`/academic/student/courses/${courseId}/resources`); }
+
+  // ─── Admin ───
+  setTenantCredits(credits: number) {
+    return this.request<any>('/academic/admin/tenant/credits', {
+      method: 'PATCH',
+      body: JSON.stringify({ credits }),
+    });
+  }
+
+  getBurnRate() {
+    return this.request<any>('/academic/admin/tenant/burn-rate');
+  }
+
+  toggleForceWasm(enabled: boolean) {
+    return this.request<any>('/academic/admin/tenant/force-wasm', {
+      method: 'POST',
+      body: JSON.stringify({ enabled }),
+    });
   }
 }
 
