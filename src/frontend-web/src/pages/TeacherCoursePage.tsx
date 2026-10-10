@@ -2,15 +2,18 @@ import React, { useEffect, useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import { api } from '../services/api';
 
-type Tab = 'roster' | 'assignments' | 'modules' | 'announcements' | 'resources' | 'progress';
+type GoogleClassroomTab = 'stream' | 'classwork' | 'people' | 'grades';
 
 export const TeacherCoursePage: React.FC = () => {
   const { courseId } = useParams<{ courseId: string }>();
   const navigate = useNavigate();
-  const [tab, setTab] = useState<Tab>('roster');
+  const [activeTab, setActiveTab] = useState<GoogleClassroomTab>('stream');
   const [error, setError] = useState('');
 
-  // Roster
+  // Course Details
+  const [courseInfo, setCourseInfo] = useState<any>(null);
+
+  // Roster / People
   const [roster, setRoster] = useState<any[]>([]);
   const [enrollStudentId, setEnrollStudentId] = useState('');
   const [rosterLoading, setRosterLoading] = useState(false);
@@ -49,10 +52,18 @@ export const TeacherCoursePage: React.FC = () => {
   const [rFileType, setRFileType] = useState('document');
   const [rFileUrl, setRFileUrl] = useState('');
 
-  // Progress
+  // Progress / Grades
   const [progressStudents, setProgressStudents] = useState<any[]>([]);
 
   if (!courseId) return null;
+
+  const loadCourseHeader = async () => {
+    try {
+      const courses = await api.getTeacherCourses();
+      const match = courses.find((c: any) => c.id === courseId);
+      if (match) setCourseInfo(match);
+    } catch { /* */ }
+  };
 
   const loadRoster = async () => {
     setRosterLoading(true);
@@ -65,12 +76,8 @@ export const TeacherCoursePage: React.FC = () => {
 
   const loadAssignments = async () => {
     try {
-      const courses = await api.getTeacherCourses();
-      const course = courses.find((c: any) => c.id === courseId);
-      if (course) {
-        const subs = await api.getStudentAssignments(courseId).catch(() => []);
-        setAssignments(subs);
-      }
+      const subs = await api.getStudentAssignments(courseId).catch(() => []);
+      setAssignments(subs);
     } catch { /* */ }
   };
 
@@ -103,13 +110,14 @@ export const TeacherCoursePage: React.FC = () => {
   };
 
   useEffect(() => {
-    if (tab === 'roster') loadRoster();
-    if (tab === 'assignments') loadAssignments();
-    if (tab === 'modules') loadModules();
-    if (tab === 'announcements') loadAnnouncements();
-    if (tab === 'resources') loadResources();
-    if (tab === 'progress') loadProgress();
-  }, [tab]);
+    loadCourseHeader();
+    loadRoster();
+    loadAssignments();
+    loadModules();
+    loadAnnouncements();
+    loadResources();
+    loadProgress();
+  }, [courseId]);
 
   const handleEnrollStudent = async () => {
     if (!enrollStudentId.trim()) return;
@@ -190,9 +198,7 @@ export const TeacherCoursePage: React.FC = () => {
     try {
       await api.deleteResource(courseId, id);
       loadResources();
-    } catch (err: any) {
-      setError(err.message);
-    }
+    } catch { /* */ }
   };
 
   const handleCreateModule = async () => {
@@ -250,370 +256,617 @@ export const TeacherCoursePage: React.FC = () => {
     }
   };
 
-  const tabs: { key: Tab; label: string }[] = [
-    { key: 'roster', label: 'Roster' },
-    { key: 'assignments', label: 'Assignments' },
-    { key: 'modules', label: 'Modules' },
-    { key: 'announcements', label: 'Announcements' },
-    { key: 'resources', label: 'Resources' },
-    { key: 'progress', label: 'Progress' },
-  ];
-
   return (
-    <div className="min-h-screen bg-[#121212] text-white">
-      <header className="flex items-center justify-between px-6 py-3 bg-[#1e1e1e] border-b border-gray-800">
+    <div className="min-h-screen bg-[#202124] text-[#e8eaed] font-sans flex flex-col">
+      
+      {/* ── Google Classroom Sticky Top Navigation Bar ── */}
+      <header className="sticky top-0 z-40 bg-[#202124] border-b border-[#3c4043] px-6 py-2 flex items-center justify-between">
         <div className="flex items-center gap-4">
-          <button onClick={() => navigate('/')} className="text-gray-400 hover:text-white">&larr;</button>
-          <h1 className="text-xl font-bold text-[#aa3bff]">Course Management</h1>
-          <button onClick={() => navigate(`/teacher/courses/${courseId}/gradebook`)} className="text-xs text-blue-400 hover:underline">
-            Gradebook
+          <button
+            onClick={() => navigate('/')}
+            className="w-10 h-10 rounded-full hover:bg-[#303134] flex items-center justify-center text-[#9aa0a6] hover:text-[#e8eaed] transition-colors"
+            title="Back to all classes"
+          >
+            <svg className="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M10 19l-7-7m0 0l7-7m-7 7h18" />
+            </svg>
+          </button>
+
+          <div>
+            <h1 className="text-base font-semibold text-[#e8eaed] leading-tight">
+              {courseInfo ? `${courseInfo.course_code} · ${courseInfo.course_title}` : 'Course Management'}
+            </h1>
+            <p className="text-xs text-[#9aa0a6]">
+              {courseInfo ? `${courseInfo.section_number} · ${courseInfo.semester_name}` : 'Google Classroom Course Space'}
+            </p>
+          </div>
+        </div>
+
+        {/* Center Google Classroom 4-Tabs */}
+        <div className="flex items-center gap-1 border-b border-transparent">
+          <button
+            onClick={() => setActiveTab('stream')}
+            className={`px-5 py-2 text-sm font-semibold transition-all border-b-2 ${
+              activeTab === 'stream'
+                ? 'text-[#8ab4f8] border-[#8ab4f8]'
+                : 'text-[#9aa0a6] border-transparent hover:text-[#e8eaed]'
+            }`}
+          >
+            Stream
+          </button>
+          <button
+            onClick={() => setActiveTab('classwork')}
+            className={`px-5 py-2 text-sm font-semibold transition-all border-b-2 ${
+              activeTab === 'classwork'
+                ? 'text-[#8ab4f8] border-[#8ab4f8]'
+                : 'text-[#9aa0a6] border-transparent hover:text-[#e8eaed]'
+            }`}
+          >
+            Classwork
+          </button>
+          <button
+            onClick={() => setActiveTab('people')}
+            className={`px-5 py-2 text-sm font-semibold transition-all border-b-2 ${
+              activeTab === 'people'
+                ? 'text-[#8ab4f8] border-[#8ab4f8]'
+                : 'text-[#9aa0a6] border-transparent hover:text-[#e8eaed]'
+            }`}
+          >
+            People
+          </button>
+          <button
+            onClick={() => setActiveTab('grades')}
+            className={`px-5 py-2 text-sm font-semibold transition-all border-b-2 ${
+              activeTab === 'grades'
+                ? 'text-[#8ab4f8] border-[#8ab4f8]'
+                : 'text-[#9aa0a6] border-transparent hover:text-[#e8eaed]'
+            }`}
+          >
+            Grades
+          </button>
+        </div>
+
+        {/* Right Action Icons */}
+        <div className="flex items-center gap-2">
+          <button
+            onClick={() => navigate(`/teacher/courses/${courseId}/gradebook`)}
+            className="px-3 py-1.5 rounded-lg bg-[#303134] hover:bg-[#3c4043] text-xs font-semibold text-[#8ab4f8] transition-colors"
+          >
+            📊 Open Gradebook
+          </button>
+          <button
+            onClick={() => navigate('/workspace')}
+            className="px-3 py-1.5 rounded-lg bg-[#1967d2] hover:bg-[#1557b0] text-xs font-semibold text-white transition-colors"
+          >
+            💻 Launch IDE
           </button>
         </div>
       </header>
 
-      <div className="p-6 max-w-5xl mx-auto space-y-4">
-        {error && <div className="bg-red-900/30 border border-red-700 text-red-300 px-4 py-2 rounded text-sm">{error}</div>}
-
-        {/* Tabs */}
-        <div className="flex gap-1 border-b border-gray-800">
-          {tabs.map((t) => (
-            <button
-              key={t.key}
-              onClick={() => setTab(t.key)}
-              className={`px-4 py-2 text-sm font-medium transition-colors ${
-                tab === t.key
-                  ? 'text-[#aa3bff] border-b-2 border-[#aa3bff]'
-                  : 'text-gray-400 hover:text-white'
-              }`}
-            >
-              {t.label}
-            </button>
-          ))}
-        </div>
-
-        {/* Roster Tab */}
-        {tab === 'roster' && (
-          <div className="space-y-4">
-            <div className="flex items-center gap-2">
-              <input
-                value={enrollStudentId}
-                onChange={e => setEnrollStudentId(e.target.value)}
-                placeholder="Student ID to enroll"
-                className="flex-1 bg-[#2d2d2d] border border-gray-700 rounded px-3 py-1.5 text-sm text-white outline-none"
-              />
-              <button onClick={handleEnrollStudent} className="bg-[#aa3bff] hover:bg-[#912ee6] px-4 py-1.5 rounded text-sm font-semibold">
-                Enroll Student
-              </button>
-            </div>
-
-            {rosterLoading ? (
-              <div className="text-gray-500 text-sm">Loading roster...</div>
-            ) : roster.length === 0 ? (
-              <div className="bg-[#1e1e1e] border border-gray-800 rounded-lg p-8 text-center">
-                <p className="text-gray-500">No students enrolled yet.</p>
-              </div>
-            ) : (
-              <div className="bg-[#1e1e1e] border border-gray-800 rounded-lg overflow-hidden">
-                <table className="w-full text-sm">
-                  <thead className="bg-[#252525] text-gray-400">
-                    <tr>
-                      <th className="px-4 py-2 text-left">Student</th>
-                      <th className="px-4 py-2 text-left">Email</th>
-                      <th className="px-4 py-2 text-right">Enrolled</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {roster.map((s) => (
-                      <tr key={s.student_id} className="border-t border-gray-800">
-                        <td className="px-4 py-2">{s.name}</td>
-                        <td className="px-4 py-2 text-gray-400">{s.email}</td>
-                        <td className="px-4 py-2 text-right text-xs text-gray-500">
-                          {s.enrolled_at ? new Date(s.enrolled_at).toLocaleDateString() : '-'}
-                        </td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
-            )}
+      {/* Main Tab Views */}
+      <main className="flex-1 max-w-6xl w-full mx-auto p-6 md:p-8 space-y-6">
+        {error && (
+          <div className="bg-red-900/30 border border-red-700 text-red-300 px-4 py-3 rounded-xl text-xs">
+            {error}
           </div>
         )}
 
-        {/* Assignments Tab */}
-        {tab === 'assignments' && (
-          <div className="space-y-4">
-            <div className="flex items-center justify-between">
-              <span className="text-sm text-gray-400">{assignments.length} assignments</span>
-              <button onClick={() => setShowAssignmentForm(!showAssignmentForm)} className="text-sm text-[#aa3bff] hover:underline">
-                {showAssignmentForm ? 'Cancel' : '+ New Assignment'}
-              </button>
-            </div>
+        {/* ── 1. STREAM TAB ── */}
+        {activeTab === 'stream' && (
+          <div className="space-y-6">
+            {/* Google Classroom Hero Banner */}
+            <div className="bg-gradient-to-r from-[#1967d2] via-[#1557b0] to-[#0d47a1] rounded-2xl p-6 text-white relative shadow-xl min-h-[160px] flex flex-col justify-between overflow-hidden">
+              <div className="space-y-1 z-10">
+                <h1 className="text-2xl font-bold tracking-tight">
+                  {courseInfo?.course_code || 'CSE 4101'}: {courseInfo?.course_title || 'Distributed Systems & Microservices'}
+                </h1>
+                <p className="text-sm text-blue-100 font-medium">
+                  {courseInfo?.section_number || 'Section 01'} · {courseInfo?.semester_name || 'Fall 2026'}
+                </p>
+              </div>
 
-            {showAssignmentForm && (
-              <div className="bg-[#1e1e1e] border border-gray-800 rounded-lg p-4 space-y-3">
-                <h3 className="text-sm font-semibold">Create Assignment</h3>
-                {aError && <p className="text-red-400 text-xs">{aError}</p>}
-                <input value={aTitle} onChange={e => setATitle(e.target.value)} placeholder="Title"
-                  className="w-full bg-[#2d2d2d] border border-gray-700 rounded px-3 py-1.5 text-sm text-white outline-none" />
-                <textarea value={aDesc} onChange={e => setADesc(e.target.value)} placeholder="Description"
-                  className="w-full bg-[#2d2d2d] border border-gray-700 rounded px-3 py-1.5 text-sm text-white outline-none min-h-[60px]" />
-                <div className="grid grid-cols-2 gap-3">
-                  <div>
-                    <label className="block text-xs text-gray-500 mb-1">Max Marks</label>
-                    <input value={aMaxMarks} onChange={e => setAMaxMarks(e.target.value)} type="number"
-                      className="w-full bg-[#2d2d2d] border border-gray-700 rounded px-3 py-1.5 text-sm text-white outline-none" />
-                  </div>
-                  <div>
-                    <label className="block text-xs text-gray-500 mb-1">Due Date</label>
-                    <input value={aDueDate} onChange={e => setADueDate(e.target.value)} type="datetime-local"
-                      className="w-full bg-[#2d2d2d] border border-gray-700 rounded px-3 py-1.5 text-sm text-white outline-none" />
-                  </div>
+              <div className="flex items-center justify-between pt-4 border-t border-white/20 z-10 text-xs">
+                <div className="flex items-center gap-3">
+                  <span className="bg-black/30 px-3 py-1 rounded-lg font-mono">
+                    Class Code: <strong className="text-blue-200">ace-{courseId.slice(0, 6)}</strong>
+                  </span>
+                  <button
+                    onClick={() => navigator.clipboard?.writeText(`ace-${courseId.slice(0, 6)}`)}
+                    className="hover:underline text-blue-200"
+                  >
+                    Copy Code
+                  </button>
                 </div>
-                <textarea value={aTests} onChange={e => setATests(e.target.value)}
-                  placeholder='Hidden test cases (JSON array, e.g. [{"input":"1 2","expected":"3"}])'
-                  className="w-full bg-[#2d2d2d] border border-gray-700 rounded px-3 py-1.5 text-sm text-white outline-none font-mono min-h-[60px]" />
-                <button onClick={handleCreateAssignment} className="bg-[#aa3bff] hover:bg-[#912ee6] px-4 py-1.5 rounded text-sm font-semibold">
-                  Create
-                </button>
-              </div>
-            )}
 
-            {assignments.length === 0 ? (
-              <div className="bg-[#1e1e1e] border border-gray-800 rounded-lg p-8 text-center">
-                <p className="text-gray-500">No assignments yet.</p>
-              </div>
-            ) : (
-              <div className="space-y-2">
-                {assignments.map((a) => (
-                  <div key={a.id} className="bg-[#1e1e1e] border border-gray-800 rounded-lg px-4 py-3 flex items-center justify-between">
-                    <div>
-                      <span className="font-medium">{a.title}</span>
-                      {a.due_date && <span className="ml-2 text-xs text-gray-500">Due: {new Date(a.due_date).toLocaleDateString()}</span>}
-                      <span className="ml-2 text-xs text-gray-600">{a.max_marks} pts</span>
-                    </div>
-                    <div className="flex items-center gap-3">
-                      <button onClick={() => navigate('/workspace')} className="text-xs text-[#aa3bff] hover:underline">Solve</button>
-                      <button onClick={() => handleDeleteAssignment(a.id)} className="text-xs text-red-400 hover:underline">Delete</button>
-                    </div>
-                  </div>
-                ))}
-              </div>
-            )}
-          </div>
-        )}
-
-        {/* Modules Tab */}
-        {tab === 'modules' && (
-          <div className="space-y-4">
-            <div className="flex items-center justify-between">
-              <span className="text-sm text-gray-400">{modules.length} modules</span>
-              <button onClick={() => { setShowModuleForm(!showModuleForm); setEditingModuleId(null); setMTitle(''); setMDesc(''); setMContentType('lesson'); setMSortOrder('0'); setMParentId(''); }} className="text-sm text-[#aa3bff] hover:underline">
-                {showModuleForm ? 'Cancel' : '+ New Module'}
-              </button>
-            </div>
-
-            {showModuleForm && (
-              <div className="bg-[#1e1e1e] border border-gray-800 rounded-lg p-4 space-y-3">
-                <h3 className="text-sm font-semibold">{editingModuleId ? 'Edit Module' : 'Create Module'}</h3>
-                {mError && <p className="text-red-400 text-xs">{mError}</p>}
-                <input value={mTitle} onChange={e => setMTitle(e.target.value)} placeholder="Title"
-                  className="w-full bg-[#2d2d2d] border border-gray-700 rounded px-3 py-1.5 text-sm text-white outline-none" />
-                <textarea value={mDesc} onChange={e => setMDesc(e.target.value)} placeholder="Description"
-                  className="w-full bg-[#2d2d2d] border border-gray-700 rounded px-3 py-1.5 text-sm text-white outline-none min-h-[60px]" />
-                <div className="grid grid-cols-3 gap-3">
-                  <div>
-                    <label className="block text-xs text-gray-500 mb-1">Content Type</label>
-                    <select value={mContentType} onChange={e => setMContentType(e.target.value)}
-                      className="w-full bg-[#2d2d2d] border border-gray-700 rounded px-3 py-1.5 text-sm text-white outline-none">
-                      <option value="lesson">Lesson</option>
-                      <option value="quiz">Quiz</option>
-                      <option value="assignment">Assignment</option>
-                      <option value="resource">Resource</option>
-                    </select>
-                  </div>
-                  <div>
-                    <label className="block text-xs text-gray-500 mb-1">Sort Order</label>
-                    <input value={mSortOrder} onChange={e => setMSortOrder(e.target.value)} type="number"
-                      className="w-full bg-[#2d2d2d] border border-gray-700 rounded px-3 py-1.5 text-sm text-white outline-none" />
-                  </div>
-                  <div>
-                    <label className="block text-xs text-gray-500 mb-1">Parent ID (optional)</label>
-                    <input value={mParentId} onChange={e => setMParentId(e.target.value)} placeholder="Leave empty for root"
-                      className="w-full bg-[#2d2d2d] border border-gray-700 rounded px-3 py-1.5 text-sm text-white outline-none" />
-                  </div>
+                <div className="flex items-center gap-2">
+                  <button
+                    onClick={() => navigate('/arena')}
+                    className="bg-white/20 hover:bg-white/30 text-white px-3 py-1 rounded-lg font-semibold transition-colors"
+                  >
+                    🏆 Open CTF Lab Arena
+                  </button>
                 </div>
-                <button onClick={handleCreateModule} className="bg-[#aa3bff] hover:bg-[#912ee6] px-4 py-1.5 rounded text-sm font-semibold">
-                  {editingModuleId ? 'Update' : 'Create'}
-                </button>
               </div>
-            )}
-
-            {modules.length === 0 ? (
-              <div className="bg-[#1e1e1e] border border-gray-800 rounded-lg p-8 text-center">
-                <p className="text-gray-500">No modules yet.</p>
-              </div>
-            ) : (
-              <div className="space-y-2">
-                {modules.sort((a, b) => (a.sort_order || 0) - (b.sort_order || 0)).map((m) => (
-                  <div key={m.id} className={`bg-[#1e1e1e] border border-gray-800 rounded-lg px-4 py-3 flex items-center justify-between ${m.parent_id ? 'ml-6' : ''}`}>
-                    <div>
-                      <span className="font-medium">{m.title}</span>
-                      <span className="ml-2 text-xs px-2 py-0.5 rounded bg-[#2d2d2d] text-gray-400">{m.content_type}</span>
-                      <span className="ml-2 text-xs text-gray-600">#{m.sort_order}</span>
-                    </div>
-                    <div className="flex items-center gap-2">
-                      <button onClick={() => handleMoveModule(m, -1)} className="text-xs text-gray-500 hover:text-white" title="Move up">&#9650;</button>
-                      <button onClick={() => handleMoveModule(m, 1)} className="text-xs text-gray-500 hover:text-white" title="Move down">&#9660;</button>
-                      <button onClick={() => handleEditModule(m)} className="text-xs text-[#aa3bff] hover:underline">Edit</button>
-                      <button onClick={() => handleDeleteModule(m.id)} className="text-xs text-red-400 hover:underline">Delete</button>
-                    </div>
-                  </div>
-                ))}
-              </div>
-            )}
-          </div>
-        )}
-
-        {/* Announcements Tab */}
-        {tab === 'announcements' && (
-          <div className="space-y-4">
-            <div className="flex items-center justify-between">
-              <span className="text-sm text-gray-400">{announcements.length} announcements</span>
-              <button onClick={() => setShowAnnForm(!showAnnForm)} className="text-sm text-[#aa3bff] hover:underline">
-                {showAnnForm ? 'Cancel' : '+ Post Announcement'}
-              </button>
             </div>
 
-            {showAnnForm && (
-              <div className="bg-[#1e1e1e] border border-gray-800 rounded-lg p-4 space-y-3">
-                <input value={annTitle} onChange={e => setAnnTitle(e.target.value)} placeholder="Title"
-                  className="w-full bg-[#2d2d2d] border border-gray-700 rounded px-3 py-1.5 text-sm text-white outline-none" />
-                <textarea value={annBody} onChange={e => setAnnBody(e.target.value)} placeholder="Announcement text..."
-                  className="w-full bg-[#2d2d2d] border border-gray-700 rounded px-3 py-1.5 text-sm text-white outline-none min-h-[80px]" />
-                <button onClick={handlePostAnnouncement} className="bg-[#aa3bff] hover:bg-[#912ee6] px-4 py-1.5 rounded text-sm font-semibold">
-                  Post
-                </button>
+            {/* Stream Grid (Upcoming + Feed) */}
+            <div className="grid grid-cols-1 md:grid-cols-4 gap-6">
+              
+              {/* Left Column: Upcoming Work Box */}
+              <div className="md:col-span-1 space-y-4">
+                <div className="bg-[#28292c] border border-[#3c4043] rounded-2xl p-4 shadow">
+                  <h3 className="text-xs font-bold text-[#e8eaed] uppercase tracking-wider mb-2">Upcoming</h3>
+                  {assignments.length > 0 ? (
+                    <div className="space-y-2">
+                      {assignments.slice(0, 3).map((a: any) => (
+                        <div key={a.id} className="text-xs text-[#9aa0a6] hover:text-[#8ab4f8] cursor-pointer">
+                          <div className="font-semibold text-[#e8eaed] line-clamp-1">{a.title}</div>
+                          <div className="text-[10px] text-gray-400">Due {a.due_date ? new Date(a.due_date).toLocaleDateString() : 'No date'}</div>
+                        </div>
+                      ))}
+                    </div>
+                  ) : (
+                    <p className="text-xs text-[#9aa0a6]">Woohoo, no work due soon!</p>
+                  )}
+                  <button
+                    onClick={() => setActiveTab('classwork')}
+                    className="mt-3 text-xs font-semibold text-[#8ab4f8] hover:underline block"
+                  >
+                    View all classwork
+                  </button>
+                </div>
               </div>
-            )}
 
-            {announcements.length === 0 ? (
-              <div className="bg-[#1e1e1e] border border-gray-800 rounded-lg p-8 text-center">
-                <p className="text-gray-500">No announcements yet.</p>
-              </div>
-            ) : (
-              <div className="space-y-2">
-                {announcements.map((a) => (
-                  <div key={a.id} className="bg-[#1e1e1e] border border-gray-800 rounded-lg px-4 py-3">
-                    <div className="flex items-center justify-between">
-                      <span className="font-medium">{a.title}</span>
-                      <div className="flex items-center gap-3">
-                        <span className="text-xs text-gray-500">{a.created_at ? new Date(a.created_at).toLocaleDateString() : ''}</span>
-                        <button onClick={() => handleDeleteAnnouncement(a.id)} className="text-xs text-red-400 hover:underline">Delete</button>
+              {/* Right Column: Announcement Composer & Stream Feed */}
+              <div className="md:col-span-3 space-y-4">
+                {/* Announcement Composer Box */}
+                <div className="bg-[#28292c] border border-[#3c4043] rounded-2xl p-4 shadow">
+                  {!showAnnForm ? (
+                    <div
+                      onClick={() => setShowAnnForm(true)}
+                      className="flex items-center gap-3 cursor-pointer text-[#9aa0a6] hover:text-[#e8eaed]"
+                    >
+                      <div className="w-9 h-9 rounded-full bg-[#8ab4f8] text-[#202124] flex items-center justify-center font-bold text-xs">
+                        T
+                      </div>
+                      <div className="text-xs text-[#9aa0a6] hover:bg-[#303134] w-full p-2.5 rounded-full border border-[#3c4043] transition-colors">
+                        Announce something to your class...
                       </div>
                     </div>
-                    {a.body && <p className="text-sm text-gray-400 mt-1">{a.body}</p>}
+                  ) : (
+                    <div className="space-y-3">
+                      <input
+                        type="text"
+                        value={annTitle}
+                        onChange={e => setAnnTitle(e.target.value)}
+                        placeholder="Announcement Title"
+                        className="w-full bg-[#1f2023] border border-[#3c4043] rounded-lg px-3 py-2 text-xs text-white outline-none focus:border-[#8ab4f8]"
+                      />
+                      <textarea
+                        value={annBody}
+                        onChange={e => setAnnBody(e.target.value)}
+                        placeholder="Share instructions, lab schedules, or assignment notes with your students..."
+                        rows={3}
+                        className="w-full bg-[#1f2023] border border-[#3c4043] rounded-lg px-3 py-2 text-xs text-white outline-none focus:border-[#8ab4f8] resize-none"
+                      />
+                      <div className="flex justify-end gap-2 pt-2 border-t border-[#3c4043]">
+                        <button
+                          onClick={() => setShowAnnForm(false)}
+                          className="px-3 py-1.5 text-xs text-[#9aa0a6] hover:text-white"
+                        >
+                          Cancel
+                        </button>
+                        <button
+                          onClick={handlePostAnnouncement}
+                          className="px-4 py-1.5 bg-[#8ab4f8] hover:bg-[#aecbfa] text-[#202124] font-bold text-xs rounded-lg shadow"
+                        >
+                          Post
+                        </button>
+                      </div>
+                    </div>
+                  )}
+                </div>
+
+                {/* Announcement & Activity Cards */}
+                {announcements.map((a: any) => (
+                  <div key={a.id} className="bg-[#28292c] border border-[#3c4043] rounded-2xl p-4 shadow space-y-2">
+                    <div className="flex items-center justify-between">
+                      <div className="flex items-center gap-3">
+                        <div className="w-8 h-8 rounded-full bg-[#137333] text-white flex items-center justify-center font-bold text-xs">
+                          📢
+                        </div>
+                        <div>
+                          <div className="font-semibold text-xs text-[#e8eaed]">{a.title}</div>
+                          <div className="text-[10px] text-[#9aa0a6]">
+                            {new Date(a.created_at).toLocaleString()}
+                          </div>
+                        </div>
+                      </div>
+                      <button
+                        onClick={() => handleDeleteAnnouncement(a.id)}
+                        className="text-xs text-red-400 hover:underline"
+                      >
+                        Delete
+                      </button>
+                    </div>
+                    {a.body && <p className="text-xs text-[#cccccc] pl-11">{a.body}</p>}
+                  </div>
+                ))}
+
+                {/* Published Assignments in Stream */}
+                {assignments.map((asgn: any) => (
+                  <div key={asgn.id} className="bg-[#28292c] border border-[#3c4043] rounded-2xl p-4 shadow flex items-center justify-between">
+                    <div className="flex items-center gap-3">
+                      <div className="w-8 h-8 rounded-full bg-[#1967d2] text-white flex items-center justify-center font-bold text-xs">
+                        📋
+                      </div>
+                      <div>
+                        <div className="font-semibold text-xs text-[#e8eaed]">{asgn.title}</div>
+                        <div className="text-[10px] text-[#9aa0a6]">
+                          Posted Assignment · Max Marks: {asgn.max_marks}
+                        </div>
+                      </div>
+                    </div>
+                    <button
+                      onClick={() => navigate('/workspace')}
+                      className="text-xs text-[#8ab4f8] hover:underline"
+                    >
+                      Open in IDE &rarr;
+                    </button>
                   </div>
                 ))}
               </div>
-            )}
+
+            </div>
           </div>
         )}
 
-        {/* Resources Tab */}
-        {tab === 'resources' && (
-          <div className="space-y-4">
+        {/* ── 2. CLASSWORK TAB ── */}
+        {activeTab === 'classwork' && (
+          <div className="space-y-6">
+            {/* Create Action Bar */}
             <div className="flex items-center justify-between">
-              <span className="text-sm text-gray-400">{resources.length} resources</span>
-              <button onClick={() => setShowResourceForm(!showResourceForm)} className="text-sm text-[#aa3bff] hover:underline">
-                {showResourceForm ? 'Cancel' : '+ Add Resource'}
+              <div className="flex items-center gap-3">
+                <button
+                  onClick={() => setShowAssignmentForm(!showAssignmentForm)}
+                  className="px-5 py-2.5 rounded-full bg-[#8ab4f8] hover:bg-[#aecbfa] text-[#202124] font-bold text-xs flex items-center gap-2 shadow"
+                >
+                  <span>+</span> Create Assignment
+                </button>
+                <button
+                  onClick={() => setShowModuleForm(!showModuleForm)}
+                  className="px-4 py-2.5 rounded-full bg-[#303134] hover:bg-[#3c4043] text-xs font-semibold text-[#e8eaed]"
+                >
+                  + Add Topic / Module
+                </button>
+                <button
+                  onClick={() => setShowResourceForm(!showResourceForm)}
+                  className="px-4 py-2.5 rounded-full bg-[#303134] hover:bg-[#3c4043] text-xs font-semibold text-[#e8eaed]"
+                >
+                  + Add Material
+                </button>
+              </div>
+            </div>
+
+            {/* Assignment Form Modal / Collapsible */}
+            {showAssignmentForm && (
+              <div className="bg-[#28292c] border border-[#3c4043] rounded-2xl p-5 shadow-xl space-y-4 animate-in fade-in duration-150">
+                <h3 className="text-sm font-bold text-[#e8eaed]">New Academic Assignment & Auto-Grader</h3>
+                {aError && <p className="text-xs text-red-400">{aError}</p>}
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                  <input
+                    type="text"
+                    value={aTitle}
+                    onChange={e => setATitle(e.target.value)}
+                    placeholder="Assignment Title (e.g. Lab 04: Raft Consensus)"
+                    className="w-full bg-[#1f2023] border border-[#3c4043] rounded-lg px-3 py-2 text-xs text-white outline-none"
+                  />
+                  <input
+                    type="number"
+                    value={aMaxMarks}
+                    onChange={e => setAMaxMarks(e.target.value)}
+                    placeholder="Max Marks (default 100)"
+                    className="w-full bg-[#1f2023] border border-[#3c4043] rounded-lg px-3 py-2 text-xs text-white outline-none"
+                  />
+                </div>
+                <textarea
+                  value={aDesc}
+                  onChange={e => setADesc(e.target.value)}
+                  placeholder="Detailed assignment instructions and problem statement..."
+                  rows={3}
+                  className="w-full bg-[#1f2023] border border-[#3c4043] rounded-lg px-3 py-2 text-xs text-white outline-none resize-none"
+                />
+                <textarea
+                  value={aTests}
+                  onChange={e => setATests(e.target.value)}
+                  placeholder='Hidden Test Cases JSON: [{"input": "5\n", "expected_output": "120\n", "weight": 50}]'
+                  rows={2}
+                  className="w-full bg-[#1f2023] border border-[#3c4043] rounded-lg px-3 py-2 font-mono text-xs text-[#8ab4f8] outline-none resize-none"
+                />
+                <div className="flex justify-end gap-3 pt-2 border-t border-[#3c4043]">
+                  <button onClick={() => setShowAssignmentForm(false)} className="text-xs text-[#9aa0a6] hover:text-white">
+                    Cancel
+                  </button>
+                  <button onClick={handleCreateAssignment} className="px-5 py-2 bg-[#8ab4f8] text-[#202124] font-bold text-xs rounded-lg shadow">
+                    Assign
+                  </button>
+                </div>
+              </div>
+            )}
+
+            {/* Module Form Modal */}
+            {showModuleForm && (
+              <div className="bg-[#28292c] border border-[#3c4043] rounded-2xl p-5 shadow-xl space-y-4 animate-in fade-in duration-150">
+                <h3 className="text-sm font-bold text-[#e8eaed]">{editingModuleId ? 'Edit Topic / Module' : 'New Course Topic / Module'}</h3>
+                {mError && <p className="text-xs text-red-400">{mError}</p>}
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                  <input
+                    type="text"
+                    value={mTitle}
+                    onChange={e => setMTitle(e.target.value)}
+                    placeholder="Module Title (e.g. Week 4: Concurrency & Threads)"
+                    className="w-full bg-[#1f2023] border border-[#3c4043] rounded-lg px-3 py-2 text-xs text-white outline-none"
+                  />
+                  <select
+                    value={mContentType}
+                    onChange={e => setMContentType(e.target.value)}
+                    className="w-full bg-[#1f2023] border border-[#3c4043] rounded-lg px-3 py-2 text-xs text-white outline-none"
+                  >
+                    <option value="lesson">Lesson / Lecture</option>
+                    <option value="lab">Lab Workshop</option>
+                    <option value="exam">Exam Section</option>
+                  </select>
+                </div>
+                <textarea
+                  value={mDesc}
+                  onChange={e => setMDesc(e.target.value)}
+                  placeholder="Module objectives and reading notes..."
+                  rows={2}
+                  className="w-full bg-[#1f2023] border border-[#3c4043] rounded-lg px-3 py-2 text-xs text-white outline-none resize-none"
+                />
+                <div className="flex justify-end gap-3 pt-2 border-t border-[#3c4043]">
+                  <button onClick={() => { setShowModuleForm(false); setEditingModuleId(null); }} className="text-xs text-[#9aa0a6] hover:text-white">
+                    Cancel
+                  </button>
+                  <button onClick={handleCreateModule} className="px-5 py-2 bg-[#8ab4f8] text-[#202124] font-bold text-xs rounded-lg shadow">
+                    {editingModuleId ? 'Save Changes' : 'Create Topic'}
+                  </button>
+                </div>
+              </div>
+            )}
+
+            {/* Resource / Material Form Modal */}
+            {showResourceForm && (
+              <div className="bg-[#28292c] border border-[#3c4043] rounded-2xl p-5 shadow-xl space-y-4 animate-in fade-in duration-150">
+                <h3 className="text-sm font-bold text-[#e8eaed]">Add Course Material / Slide Deck</h3>
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                  <input
+                    type="text"
+                    value={rTitle}
+                    onChange={e => setRTitle(e.target.value)}
+                    placeholder="Material Title (e.g. Lecture 04 Slides PDF)"
+                    className="w-full bg-[#1f2023] border border-[#3c4043] rounded-lg px-3 py-2 text-xs text-white outline-none"
+                  />
+                  <select
+                    value={rFileType}
+                    onChange={e => setRFileType(e.target.value)}
+                    className="w-full bg-[#1f2023] border border-[#3c4043] rounded-lg px-3 py-2 text-xs text-white outline-none"
+                  >
+                    <option value="document">PDF / Document</option>
+                    <option value="slides">Presentation Slides</option>
+                    <option value="link">External Web Link</option>
+                    <option value="video">Recorded Lecture Video</option>
+                  </select>
+                </div>
+                <input
+                  type="text"
+                  value={rFileUrl}
+                  onChange={e => setRFileUrl(e.target.value)}
+                  placeholder="File URL or Google Drive Link (https://...)"
+                  className="w-full bg-[#1f2023] border border-[#3c4043] rounded-lg px-3 py-2 text-xs text-white outline-none"
+                />
+                <div className="flex justify-end gap-3 pt-2 border-t border-[#3c4043]">
+                  <button onClick={() => setShowResourceForm(false)} className="text-xs text-[#9aa0a6] hover:text-white">
+                    Cancel
+                  </button>
+                  <button onClick={handleAddResource} className="px-5 py-2 bg-[#8ab4f8] text-[#202124] font-bold text-xs rounded-lg shadow">
+                    Add Material
+                  </button>
+                </div>
+              </div>
+            )}
+
+            {/* Modules and Nested Assignments */}
+            <div className="space-y-4">
+              {/* Course Materials / Resources */}
+              {resources.length > 0 && (
+                <div className="bg-[#28292c] border border-[#3c4043] rounded-2xl p-5 shadow space-y-3">
+                  <h3 className="text-xs font-bold text-[#9aa0a6] uppercase tracking-wider">Course Reference Materials</h3>
+                  <div className="space-y-2">
+                    {resources.map((r: any) => (
+                      <div key={r.id} className="flex items-center justify-between text-xs p-2 rounded-lg hover:bg-[#303134]">
+                        <div className="flex items-center gap-2">
+                          <span>📎</span>
+                          <span className="font-semibold text-[#e8eaed]">{r.title}</span>
+                          <span className="text-[10px] text-gray-500 uppercase font-mono">({r.file_type})</span>
+                        </div>
+                        <div className="flex items-center gap-3">
+                          <a href={r.file_url} target="_blank" rel="noreferrer" className="text-blue-400 hover:underline">Open Link</a>
+                          <button onClick={() => handleDeleteResource(r.id)} className="text-red-400 hover:underline">Delete</button>
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              )}
+              {modules.map((m: any) => (
+                <div key={m.id} className="bg-[#28292c] border border-[#3c4043] rounded-2xl p-5 shadow space-y-3">
+                  <div className="flex items-center justify-between border-b border-[#3c4043] pb-3">
+                    <div>
+                      <h4 className="font-bold text-sm text-[#e8eaed]">{m.title}</h4>
+                      {m.description && <p className="text-xs text-[#9aa0a6] mt-0.5">{m.description}</p>}
+                    </div>
+                    <div className="flex items-center gap-2 text-xs">
+                      <button onClick={() => handleMoveModule(m, -1)} className="hover:text-white">▲</button>
+                      <button onClick={() => handleMoveModule(m, 1)} className="hover:text-white">▼</button>
+                      <button onClick={() => handleEditModule(m)} className="text-blue-400 hover:underline">Edit</button>
+                      <button onClick={() => handleDeleteModule(m.id)} className="text-red-400 hover:underline">Delete</button>
+                    </div>
+                  </div>
+                </div>
+              ))}
+
+              {/* Assignment Items List */}
+              <div className="space-y-3">
+                <h3 className="text-xs font-bold text-[#9aa0a6] uppercase tracking-wider">All Active Course Assignments</h3>
+                {assignments.map((asgn: any) => (
+                  <div key={asgn.id} className="bg-[#28292c] border border-[#3c4043] rounded-2xl p-4 shadow flex items-center justify-between hover:bg-[#303134] transition-colors">
+                    <div className="flex items-center gap-3">
+                      <div className="w-9 h-9 rounded-full bg-[#1967d2] text-white flex items-center justify-center font-bold text-xs">
+                        📄
+                      </div>
+                      <div>
+                        <h4 className="font-semibold text-xs text-[#e8eaed]">{asgn.title}</h4>
+                        <div className="text-[10px] text-[#9aa0a6] flex items-center gap-3 mt-0.5">
+                          <span>Max Marks: {asgn.max_marks}</span>
+                          <span>Due: {asgn.due_date ? new Date(asgn.due_date).toLocaleDateString() : 'No deadline'}</span>
+                        </div>
+                      </div>
+                    </div>
+                    <div className="flex items-center gap-3">
+                      <button
+                        onClick={() => navigate('/workspace')}
+                        className="px-3 py-1 rounded bg-[#1967d2] hover:bg-[#1557b0] text-xs font-semibold text-white"
+                      >
+                        Launch IDE
+                      </button>
+                      <button
+                        onClick={() => handleDeleteAssignment(asgn.id)}
+                        className="text-xs text-red-400 hover:underline"
+                      >
+                        Delete
+                      </button>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            </div>
+          </div>
+        )}
+
+        {/* ── 3. PEOPLE TAB ── */}
+        {activeTab === 'people' && (
+          <div className="space-y-8 max-w-4xl mx-auto">
+            {/* Teachers Section */}
+            <div className="space-y-3">
+              <div className="flex items-center justify-between border-b border-[#3c4043] pb-2">
+                <h2 className="text-lg font-bold text-[#8ab4f8]">Teachers</h2>
+              </div>
+              <div className="flex items-center gap-3 py-2">
+                <div className="w-10 h-10 rounded-full bg-[#8ab4f8] text-[#202124] flex items-center justify-center font-bold text-sm">
+                  {courseInfo?.faculty_id?.charAt(0).toUpperCase() || 'P'}
+                </div>
+                <div>
+                  <div className="font-semibold text-xs text-[#e8eaed]">Faculty In-Charge</div>
+                  <div className="text-[11px] text-[#9aa0a6] font-mono">{courseInfo?.faculty_id || 'Prof. Faculty Lead'}</div>
+                </div>
+              </div>
+            </div>
+
+            {/* Students Section */}
+            <div className="space-y-4">
+              <div className="flex items-center justify-between border-b border-[#3c4043] pb-2">
+                <h2 className="text-lg font-bold text-[#8ab4f8]">Classmates</h2>
+                <span className="text-xs text-[#9aa0a6] font-mono">{roster.length} students enrolled</span>
+              </div>
+
+              {/* Add Student Bar */}
+              <div className="flex items-center gap-3 bg-[#28292c] border border-[#3c4043] rounded-2xl p-3">
+                <input
+                  type="text"
+                  value={enrollStudentId}
+                  onChange={e => setEnrollStudentId(e.target.value)}
+                  placeholder="Enroll student by User UUID or ID..."
+                  className="flex-1 bg-[#1f2023] border border-[#3c4043] rounded-lg px-3 py-2 text-xs text-white outline-none"
+                />
+                <button
+                  onClick={handleEnrollStudent}
+                  className="px-4 py-2 bg-[#8ab4f8] hover:bg-[#aecbfa] text-[#202124] font-bold text-xs rounded-lg shadow"
+                >
+                  + Enroll Student
+                </button>
+              </div>
+
+              {/* Roster List */}
+              {rosterLoading ? (
+                <div className="text-xs text-gray-400 py-4">Loading roster...</div>
+              ) : roster.length === 0 ? (
+                <p className="text-xs text-gray-500 py-4">No students enrolled yet. Share the class code with your students.</p>
+              ) : (
+                <div className="divide-y divide-[#3c4043]">
+                  {roster.map((s: any) => (
+                    <div key={s.id || s.user_id} className="py-3 flex items-center justify-between">
+                      <div className="flex items-center gap-3">
+                        <div className="w-8 h-8 rounded-full bg-[#3c4043] text-[#e8eaed] flex items-center justify-center font-bold text-xs">
+                          {s.displayName?.charAt(0) || s.email?.charAt(0) || 'S'}
+                        </div>
+                        <div>
+                          <div className="text-xs font-semibold text-[#e8eaed]">{s.displayName || s.email || s.user_id}</div>
+                          <div className="text-[10px] text-[#9aa0a6] font-mono">{s.user_id}</div>
+                        </div>
+                      </div>
+                      <span className="text-[10px] px-2 py-0.5 rounded-full bg-emerald-900/30 text-emerald-300 border border-emerald-800">
+                        Active
+                      </span>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </div>
+          </div>
+        )}
+
+        {/* ── 4. GRADES TAB ── */}
+        {activeTab === 'grades' && (
+          <div className="space-y-6">
+            <div className="flex items-center justify-between">
+              <h2 className="text-lg font-bold text-[#8ab4f8]">Student Grades & Auto-Grader Metrics</h2>
+              <button
+                onClick={() => navigate(`/teacher/courses/${courseId}/gradebook`)}
+                className="px-4 py-2 bg-[#1967d2] hover:bg-[#1557b0] text-white font-bold text-xs rounded-lg shadow"
+              >
+                Open Full Gradebook Matrix &rarr;
               </button>
             </div>
 
-            {showResourceForm && (
-              <div className="bg-[#1e1e1e] border border-gray-800 rounded-lg p-4 space-y-3">
-                <input value={rTitle} onChange={e => setRTitle(e.target.value)} placeholder="Title"
-                  className="w-full bg-[#2d2d2d] border border-gray-700 rounded px-3 py-1.5 text-sm text-white outline-none" />
-                <div className="grid grid-cols-2 gap-3">
-                  <select value={rFileType} onChange={e => setRFileType(e.target.value)}
-                    className="bg-[#2d2d2d] border border-gray-700 rounded px-3 py-1.5 text-sm text-white outline-none">
-                    <option value="document">Document</option>
-                    <option value="video">Video</option>
-                    <option value="link">Link</option>
-                    <option value="code">Code</option>
-                  </select>
-                  <input value={rFileUrl} onChange={e => setRFileUrl(e.target.value)} placeholder="File URL"
-                    className="bg-[#2d2d2d] border border-gray-700 rounded px-3 py-1.5 text-sm text-white outline-none" />
-                </div>
-                <button onClick={handleAddResource} className="bg-[#aa3bff] hover:bg-[#912ee6] px-4 py-1.5 rounded text-sm font-semibold">
-                  Add
-                </button>
-              </div>
-            )}
-
-            {resources.length === 0 ? (
-              <div className="bg-[#1e1e1e] border border-gray-800 rounded-lg p-8 text-center">
-                <p className="text-gray-500">No resources yet.</p>
-              </div>
-            ) : (
-              <div className="space-y-2">
-                {resources.map((r) => (
-                  <div key={r.id} className="bg-[#1e1e1e] border border-gray-800 rounded-lg px-4 py-3 flex items-center justify-between">
-                    <div>
-                      <span className="font-medium">{r.title}</span>
-                      <span className="ml-2 text-xs text-gray-500">{r.file_type}</span>
-                      {r.file_size_bytes && <span className="ml-2 text-xs text-gray-600">{Math.round(r.file_size_bytes / 1024)}KB</span>}
-                      {r.created_at && <span className="ml-2 text-xs text-gray-600">{new Date(r.created_at).toLocaleDateString()}</span>}
-                    </div>
-                    <div className="flex items-center gap-3">
-                      <a href={r.file_url} target="_blank" rel="noreferrer" className="text-xs text-blue-400 hover:underline">Open</a>
-                      <button onClick={() => handleDeleteResource(r.id)} className="text-xs text-red-400 hover:underline">Delete</button>
-                    </div>
-                  </div>
-                ))}
-              </div>
-            )}
-          </div>
-        )}
-
-        {/* Progress Tab */}
-        {tab === 'progress' && (
-          <div className="space-y-4">
             {progressStudents.length === 0 ? (
-              <div className="bg-[#1e1e1e] border border-gray-800 rounded-lg p-8 text-center">
-                <p className="text-gray-500">No student progress data.</p>
+              <div className="bg-[#28292c] border border-[#3c4043] rounded-2xl p-8 text-center text-xs text-[#9aa0a6]">
+                No submissions recorded yet for this course offering.
               </div>
             ) : (
-              <div className="bg-[#1e1e1e] border border-gray-800 rounded-lg overflow-hidden">
-                <table className="w-full text-sm">
-                  <thead className="bg-[#252525] text-gray-400">
+              <div className="bg-[#28292c] border border-[#3c4043] rounded-2xl overflow-hidden shadow">
+                <table className="w-full text-xs text-left">
+                  <thead className="bg-[#303134] text-[#9aa0a6] uppercase tracking-wider text-[10px]">
                     <tr>
-                      <th className="px-4 py-2 text-left">Student</th>
-                      <th className="px-4 py-2 text-center">Submitted</th>
-                      <th className="px-4 py-2 text-center">Marks</th>
-                      <th className="px-4 py-2 text-center">Progress</th>
+                      <th className="p-3">Student</th>
+                      <th className="p-3">Submissions</th>
+                      <th className="p-3">Average Score</th>
+                      <th className="p-3">Actions</th>
                     </tr>
                   </thead>
-                  <tbody>
-                    {progressStudents.map((s) => (
-                      <tr key={s.student_id} className={`border-t border-gray-800 ${s.at_risk ? 'bg-red-900/10' : ''}`}>
-                        <td className="px-4 py-2">
-                          <span className={s.at_risk ? 'text-red-400' : ''}>{s.student_name}</span>
-                          {s.at_risk && <span className="ml-2 text-xs text-red-400 font-semibold">AT RISK</span>}
-                        </td>
-                        <td className="px-4 py-2 text-center text-gray-400">{s.assignments_submitted}/{s.total_assignments}</td>
-                        <td className="px-4 py-2 text-center text-gray-400">{s.marks_earned}</td>
-                        <td className="px-4 py-2">
-                          <div className="flex items-center gap-2">
-                            <div className="flex-1 bg-[#2d2d2d] rounded-full h-1.5">
-                              <div
-                                className={`h-1.5 rounded-full ${s.completion_pct >= 60 ? 'bg-green-500' : 'bg-red-500'}`}
-                                style={{ width: `${Math.min(s.completion_pct, 100)}%` }}
-                              />
-                            </div>
-                            <span className={`text-xs font-semibold ${s.completion_pct >= 60 ? 'text-green-400' : 'text-red-400'}`}>
-                              {s.completion_pct}%
-                            </span>
-                          </div>
+                  <tbody className="divide-y divide-[#3c4043]">
+                    {progressStudents.map((ps: any) => (
+                      <tr key={ps.student_id} className="hover:bg-[#303134]/50">
+                        <td className="p-3 font-mono text-[#e8eaed]">{ps.student_id}</td>
+                        <td className="p-3">{ps.completed_assignments || 0}</td>
+                        <td className="p-3 font-bold text-[#8ab4f8]">{ps.average_score?.toFixed(1) || '0.0'}%</td>
+                        <td className="p-3">
+                          <button
+                            onClick={() => navigate(`/teacher/courses/${courseId}/gradebook`)}
+                            className="text-xs text-[#8ab4f8] hover:underline"
+                          >
+                            Review &rarr;
+                          </button>
                         </td>
                       </tr>
                     ))}
@@ -623,7 +876,9 @@ export const TeacherCoursePage: React.FC = () => {
             )}
           </div>
         )}
-      </div>
+
+      </main>
+
     </div>
   );
 };
