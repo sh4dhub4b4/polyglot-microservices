@@ -16,6 +16,7 @@ import { ExamListPage } from './pages/ExamListPage';
 import { ExamCreatePage } from './pages/ExamCreatePage';
 import { ExamResultsPage } from './pages/ExamResultsPage';
 import { ExamTakePage } from './pages/ExamTakePage';
+import { ArenaPage } from './pages/ArenaPage';
 import { ProtectedRoute } from './components/ProtectedRoute';
 
 function App() {
@@ -40,6 +41,7 @@ function App() {
         <Route path="/teacher/exams/:examId/results" element={<ProtectedRoute><ExamResultsPage /></ProtectedRoute>} />
         <Route path="/student/exams/:examId/take" element={<ProtectedRoute><ExamTakePage /></ProtectedRoute>} />
         <Route path="/student/exams/:examId/results" element={<ProtectedRoute><ExamResultsPage /></ProtectedRoute>} />
+        <Route path="/arena" element={<ProtectedRoute><ArenaPage /></ProtectedRoute>} />
       </Routes>
     </BrowserRouter>
   );

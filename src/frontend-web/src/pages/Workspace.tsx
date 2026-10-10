@@ -83,8 +83,11 @@ export const Workspace: React.FC = () => {
       {/* Top Navbar */}
       <div className="flex items-center justify-between px-4 py-2 bg-[#1e1e1e] border-b border-gray-800 shrink-0">
         <div className="flex items-center space-x-4">
-          <button onClick={() => navigate('/')} className="text-gray-400 hover:text-white">
-            &larr; Dashboard
+          <button onClick={() => navigate('/')} className="text-gray-400 hover:text-white text-sm">
+            &larr; Classroom
+          </button>
+          <button onClick={() => navigate('/arena')} className="text-gray-400 hover:text-[#aa3bff] text-sm">
+            🏆 Arena
           </button>
           <h1 className="text-xl font-bold text-[#aa3bff]">Ace Workspace</h1>
           {user && (

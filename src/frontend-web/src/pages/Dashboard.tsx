@@ -97,6 +97,12 @@ export const Dashboard: React.FC = () => {
             </span>
           )}
           <button
+            onClick={() => navigate('/arena')}
+            className="border border-[#aa3bff]/50 bg-[#aa3bff]/10 hover:bg-[#aa3bff]/20 text-[#aa3bff] px-3 py-1.5 rounded text-xs font-semibold transition-colors"
+          >
+            🏆 Arena & CTF
+          </button>
+          <button
             onClick={() => navigate('/exams')}
             className="border border-gray-700 hover:border-[#aa3bff] px-3 py-1.5 rounded text-xs font-medium transition-colors"
           >
