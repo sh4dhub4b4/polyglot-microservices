@@ -1,9 +1,19 @@
 import React, { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useAuthStore } from '../store/authStore';
-import { useCourseStore, type Assignment } from '../store/courseStore';
+import { useCourseStore } from '../store/courseStore';
 import { useCatalogStore } from '../store/catalogStore';
 import { api } from '../services/api';
+
+// Google Classroom Card Header Colors
+const HEADER_GRADIENTS = [
+  'from-[#1967d2] to-[#1557b0]', // Google Blue
+  'from-[#137333] to-[#0d652d]', // Google Green
+  'from-[#a50e0e] to-[#8c0b0b]', // Google Red
+  'from-[#7627bb] to-[#5e199e]', // Google Purple
+  'from-[#e37400] to-[#b05a00]', // Google Orange
+  'from-[#007b83] to-[#005f66]', // Google Teal
+];
 
 export const Dashboard: React.FC = () => {
   const navigate = useNavigate();
@@ -21,8 +31,12 @@ export const Dashboard: React.FC = () => {
     loadCredits,
   } = useCourseStore();
 
-  const [expandedCourse, setExpandedCourse] = useState<string | null>(null);
-  const [showCreateCourse, setShowCreateCourse] = useState(false);
+  const [showCreateModal, setShowCreateModal] = useState(false);
+  const [showSideDrawer, setShowSideDrawer] = useState(false);
+  const [showUserMenu, setShowUserMenu] = useState(false);
+  const [showAppsMenu, setShowAppsMenu] = useState(false);
+
+  // Create offering form
   const [newSection, setNewSection] = useState('');
   const [newCapacity, setNewCapacity] = useState('40');
   const [newCatalogId, setNewCatalogId] = useState('');
@@ -30,28 +44,11 @@ export const Dashboard: React.FC = () => {
   const [createError, setCreateError] = useState('');
 
   const catalogStore = useCatalogStore();
-  const [announcements, setAnnouncements] = useState<Record<string, any[]>>({});
-  const [showAnnForm, setShowAnnForm] = useState<string | null>(null);
-  const [annTitle, setAnnTitle] = useState('');
-  const [annBody, setAnnBody] = useState('');
-
-  const [searchQuery, setSearchQuery] = useState('');
   const [selectedSemesterFilter, setSelectedSemesterFilter] = useState<string>('all');
+  const [searchQuery, setSearchQuery] = useState('');
 
   const isFaculty = user?.role === 'faculty';
   const isStudent = user?.role === 'student';
-  const isAdmin = user?.role === 'admin';
-
-  const loadAnnouncements = async (courseId: string) => {
-    try {
-      const data = isFaculty
-        ? await api.getTeacherAnnouncements(courseId)
-        : await api.getStudentAnnouncements(courseId);
-      setAnnouncements((prev) => ({ ...prev, [courseId]: data }));
-    } catch {
-      /* ignore */
-    }
-  };
 
   useEffect(() => {
     loadCourses();
@@ -61,21 +58,19 @@ export const Dashboard: React.FC = () => {
     catalogStore.loadSemesters();
   }, []);
 
-  const handleToggleCourse = async (courseId: string) => {
-    if (expandedCourse === courseId) {
-      setExpandedCourse(null);
-    } else {
-      setExpandedCourse(courseId);
-      if (!assignments[courseId]) {
-        await loadAssignments(courseId);
+  // Pre-load assignments for courses
+  useEffect(() => {
+    courses.forEach((c) => {
+      if (!assignments[c.id]) {
+        loadAssignments(c.id);
       }
-      loadAnnouncements(courseId);
-    }
-  };
+    });
+  }, [courses]);
 
-  const handleCreateCourseFull = async () => {
+  const handleCreateCourse = async (e: React.FormEvent) => {
+    e.preventDefault();
     if (!newSection.trim() || !newCatalogId || !newSemesterId) {
-      setCreateError('Section, Course selection, and Semester are all required.');
+      setCreateError('Class name, section, and semester are required.');
       return;
     }
     setCreateError('');
@@ -89,14 +84,13 @@ export const Dashboard: React.FC = () => {
       setNewSection('');
       setNewCatalogId('');
       setNewSemesterId('');
-      setShowCreateCourse(false);
+      setShowCreateModal(false);
       await loadCourses();
     } catch (err: any) {
-      setCreateError(err.message);
+      setCreateError(err.message || 'Failed to create class');
     }
   };
 
-  // Filtered courses
   const filteredCourses = courses.filter((c) => {
     const matchesSearch =
       (c.course_code?.toLowerCase().includes(searchQuery.toLowerCase()) ?? false) ||
@@ -109,785 +103,536 @@ export const Dashboard: React.FC = () => {
     return matchesSearch && matchesSemester;
   });
 
-  const gradedCount = submissions.filter(
-    (s) => s.status === 'graded' && s.marks_awarded != null
-  ).length;
-
   return (
-    <div className="min-h-screen bg-[#121212] text-white flex flex-col selection:bg-[#aa3bff] selection:text-white">
-      {/* ── Top Global Executive Navigation Bar ── */}
-      <header className="sticky top-0 z-50 bg-[#181818]/90 backdrop-blur-md border-b border-gray-800/80 px-6 py-3.5 flex items-center justify-between shadow-2xl">
-        <div className="flex items-center gap-6">
+    <div className="min-h-screen bg-[#202124] text-[#e8eaed] flex flex-col font-sans selection:bg-[#8ab4f8] selection:text-[#202124]">
+      {/* ── Google Classroom Master Header ── */}
+      <header className="sticky top-0 z-40 bg-[#202124] border-b border-[#3c4043] px-4 py-2 flex items-center justify-between shadow-sm">
+        {/* Left hamburger + Logo */}
+        <div className="flex items-center gap-4">
+          <button
+            onClick={() => setShowSideDrawer(!showSideDrawer)}
+            className="w-10 h-10 rounded-full hover:bg-[#303134] flex items-center justify-center text-[#9aa0a6] hover:text-[#e8eaed] transition-colors"
+            title="Main menu"
+          >
+            <svg className="w-6 h-6" fill="currentColor" viewBox="0 0 24 24">
+              <path d="M3 18h18v-2H3v2zm0-5h18v-2H3v2zm0-7v2h18V6H3z"/>
+            </svg>
+          </button>
+
           <div
             onClick={() => navigate('/')}
-            className="flex items-center gap-3 cursor-pointer group"
+            className="flex items-center gap-2.5 cursor-pointer select-none"
           >
-            <div className="w-10 h-10 rounded-xl bg-gradient-to-tr from-[#aa3bff] to-indigo-600 flex items-center justify-center font-black text-white text-lg shadow-lg shadow-[#aa3bff]/20 group-hover:scale-105 transition-transform">
-              A2
+            <div className="w-8 h-8 rounded-lg bg-[#137333] flex items-center justify-center text-white font-black text-sm shadow">
+              <svg className="w-5 h-5 text-white" viewBox="0 0 24 24" fill="currentColor">
+                <path d="M12 3L1 9l11 6l9-4.91V17h2V9L12 3z M5 13.18v4L12 21l7-3.82v-4L12 17L5 13.18z"/>
+              </svg>
             </div>
-            <div>
-              <div className="flex items-center gap-2">
-                <h1 className="text-base font-bold text-white tracking-tight">Ace 2.0 Academic Cloud</h1>
-                <span className="text-[10px] uppercase font-mono px-2 py-0.5 rounded bg-[#aa3bff]/20 text-[#aa3bff] border border-[#aa3bff]/30 font-bold">
-                  {user?.role || 'Guest'}
-                </span>
-              </div>
-              <p className="text-xs text-gray-400">
-                {user?.displayName || 'User'} · Tenant:{' '}
-                <span className="font-mono text-gray-300">
-                  {user?.tenantId ? user.tenantId.slice(0, 8) : 'University'}...
-                </span>
-              </p>
-            </div>
+            <span className="text-[20px] font-normal tracking-tight text-[#e8eaed] hover:text-[#8ab4f8] transition-colors">
+              Google Classroom <span className="text-xs text-[#8ab4f8] font-mono font-medium ml-1">Ace 2.0</span>
+            </span>
           </div>
-
-          {/* Ecosystem Tab Pills */}
-          <nav className="hidden lg:flex items-center bg-[#121212] p-1 rounded-xl border border-gray-800 shadow-inner">
-            <button
-              onClick={() => navigate('/')}
-              className="px-3.5 py-1.5 rounded-lg text-xs font-semibold bg-[#aa3bff] text-white shadow-sm flex items-center gap-1.5"
-            >
-              🎓 Classroom Hub
-            </button>
-            <button
-              onClick={() => navigate('/workspace')}
-              className="px-3.5 py-1.5 rounded-lg text-xs font-semibold text-gray-400 hover:text-white transition-colors flex items-center gap-1.5"
-            >
-              💻 Dev Workspace
-            </button>
-            <button
-              onClick={() => navigate('/arena')}
-              className="px-3.5 py-1.5 rounded-lg text-xs font-semibold text-gray-400 hover:text-white transition-colors flex items-center gap-1.5"
-            >
-              🏆 Arena & CTF
-            </button>
-            <button
-              onClick={() => navigate('/exams')}
-              className="px-3.5 py-1.5 rounded-lg text-xs font-semibold text-gray-400 hover:text-white transition-colors flex items-center gap-1.5"
-            >
-              ⏱ Exams Center
-            </button>
-          </nav>
         </div>
 
-        {/* Right Executive Toolbar */}
-        <div className="flex items-center gap-3">
-          {credits && (
-            <div className="bg-[#1e1e1e] border border-gray-800 px-3 py-1.5 rounded-lg text-xs flex items-center gap-2">
-              <span className="text-gray-400">Compute Credits:</span>
-              <span className="text-[#aa3bff] font-bold font-mono text-sm">
-                {credits.remaining.toFixed(1)}
-              </span>
-              <span className="text-[10px] text-gray-500 font-mono">({credits.tier})</span>
-            </div>
-          )}
+        {/* Center Search Bar */}
+        <div className="hidden md:flex flex-1 max-w-xl mx-8 items-center bg-[#303134] rounded-full px-4 py-2 border border-transparent focus-within:border-[#8ab4f8] focus-within:bg-[#202124] transition-all">
+          <svg className="w-5 h-5 text-[#9aa0a6] mr-3" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" />
+          </svg>
+          <input
+            type="text"
+            value={searchQuery}
+            onChange={(e) => setSearchQuery(e.target.value)}
+            placeholder="Search your classes and course codes..."
+            className="w-full bg-transparent text-sm text-[#e8eaed] placeholder-[#9aa0a6] outline-none"
+          />
+        </div>
 
-          <button
-            onClick={() => navigate('/catalog')}
-            className="hidden sm:block border border-gray-700 hover:border-gray-500 text-gray-300 hover:text-white px-3 py-1.5 rounded-lg text-xs font-semibold transition-colors"
-          >
-            Catalog
-          </button>
-
-          {isStudent && (
+        {/* Right Google Actions Menu */}
+        <div className="flex items-center gap-2">
+          {/* Create or Join Class Plus (+) Button */}
+          <div className="relative">
             <button
-              onClick={() => navigate('/student/progress')}
-              className="hidden sm:block border border-gray-700 hover:border-gray-500 text-gray-300 hover:text-white px-3 py-1.5 rounded-lg text-xs font-semibold transition-colors"
+              onClick={() => {
+                if (isFaculty) setShowCreateModal(true);
+                else navigate('/student/courses');
+              }}
+              className="w-10 h-10 rounded-full hover:bg-[#303134] flex items-center justify-center text-[#e8eaed] transition-colors"
+              title={isFaculty ? 'Create or join a class' : 'Join a class'}
             >
-              Progress
+              <svg className="w-6 h-6" fill="currentColor" viewBox="0 0 24 24">
+                <path d="M19 13h-6v6h-2v-6H5v-2h6V5h2v6h6v2z"/>
+              </svg>
             </button>
-          )}
+          </div>
 
-          {isFaculty && (
+          {/* Google Apps 9-dots icon (Ecosystem Switcher) */}
+          <div className="relative">
             <button
-              onClick={() => navigate('/teacher/progress')}
-              className="hidden sm:block border border-gray-700 hover:border-gray-500 text-gray-300 hover:text-white px-3 py-1.5 rounded-lg text-xs font-semibold transition-colors"
+              onClick={() => setShowAppsMenu(!showAppsMenu)}
+              className="w-10 h-10 rounded-full hover:bg-[#303134] flex items-center justify-center text-[#9aa0a6] hover:text-[#e8eaed] transition-colors"
+              title="Google apps & Ace tools"
             >
-              Faculty Analytics
+              <svg className="w-6 h-6" fill="currentColor" viewBox="0 0 24 24">
+                <path d="M6 10c-1.1 0-2 .9-2 2s.9 2 2 2 2-.9 2-2-.9-2-2-2zm12 0c-1.1 0-2 .9-2 2s.9 2 2 2 2-.9 2-2-.9-2-2-2zm-6 0c-1.1 0-2 .9-2 2s.9 2 2 2 2-.9 2-2-.9-2-2-2zM6 4c-1.1 0-2 .9-2 2s.9 2 2 2 2-.9 2-2-.9-2-2-2zm12 0c-1.1 0-2 .9-2 2s.9 2 2 2 2-.9 2-2-.9-2-2-2zm-6 0c-1.1 0-2 .9-2 2s.9 2 2 2 2-.9 2-2-.9-2-2-2zm-6 12c-1.1 0-2 .9-2 2s.9 2 2 2 2-.9 2-2-.9-2-2-2zm12 0c-1.1 0-2 .9-2 2s.9 2 2 2 2-.9 2-2-.9-2-2-2zm-6 0c-1.1 0-2 .9-2 2s.9 2 2 2 2-.9 2-2-.9-2-2-2z"/>
+              </svg>
             </button>
-          )}
 
-          {isAdmin && (
+            {/* Apps Dropdown Matrix */}
+            {showAppsMenu && (
+              <div className="absolute right-0 mt-2 w-72 bg-[#2d2e31] border border-[#3c4043] rounded-2xl p-4 shadow-2xl z-50 animate-in fade-in duration-150">
+                <div className="text-xs font-semibold text-[#9aa0a6] uppercase tracking-wider mb-3 px-2">Ace 2.0 Ecosystem</div>
+                <div className="grid grid-cols-3 gap-3 text-center">
+                  <div onClick={() => { setShowAppsMenu(false); navigate('/workspace'); }} className="p-2.5 rounded-xl hover:bg-[#3c4043] cursor-pointer transition-colors">
+                    <div className="text-2xl mb-1">💻</div>
+                    <div className="text-xs text-[#e8eaed] font-medium truncate">IDE Sandbox</div>
+                  </div>
+                  <div onClick={() => { setShowAppsMenu(false); navigate('/arena'); }} className="p-2.5 rounded-xl hover:bg-[#3c4043] cursor-pointer transition-colors">
+                    <div className="text-2xl mb-1">🏆</div>
+                    <div className="text-xs text-[#e8eaed] font-medium truncate">CTF Arena</div>
+                  </div>
+                  <div onClick={() => { setShowAppsMenu(false); navigate('/exams'); }} className="p-2.5 rounded-xl hover:bg-[#3c4043] cursor-pointer transition-colors">
+                    <div className="text-2xl mb-1">⏱</div>
+                    <div className="text-xs text-[#e8eaed] font-medium truncate">Exams</div>
+                  </div>
+                  <div onClick={() => { setShowAppsMenu(false); navigate('/catalog'); }} className="p-2.5 rounded-xl hover:bg-[#3c4043] cursor-pointer transition-colors">
+                    <div className="text-2xl mb-1">📖</div>
+                    <div className="text-xs text-[#e8eaed] font-medium truncate">Catalog</div>
+                  </div>
+                  <div onClick={() => { setShowAppsMenu(false); navigate('/admin/semesters'); }} className="p-2.5 rounded-xl hover:bg-[#3c4043] cursor-pointer transition-colors">
+                    <div className="text-2xl mb-1">🗓</div>
+                    <div className="text-xs text-[#e8eaed] font-medium truncate">Semesters</div>
+                  </div>
+                  <div onClick={() => { setShowAppsMenu(false); navigate(isFaculty ? '/teacher/progress' : '/student/progress'); }} className="p-2.5 rounded-xl hover:bg-[#3c4043] cursor-pointer transition-colors">
+                    <div className="text-2xl mb-1">📊</div>
+                    <div className="text-xs text-[#e8eaed] font-medium truncate">Progress</div>
+                  </div>
+                </div>
+              </div>
+            )}
+          </div>
+
+          {/* User Profile Avatar */}
+          <div className="relative">
             <button
-              onClick={() => navigate('/admin')}
-              className="border border-purple-900/60 bg-purple-950/40 text-purple-300 hover:bg-purple-900/60 px-3 py-1.5 rounded-lg text-xs font-semibold transition-colors"
+              onClick={() => setShowUserMenu(!showUserMenu)}
+              className="w-9 h-9 rounded-full bg-[#8ab4f8] text-[#202124] font-bold text-sm flex items-center justify-center hover:ring-2 hover:ring-[#8ab4f8]/50 transition-all ml-1"
             >
-              Admin
+              {user?.displayName ? user.displayName.charAt(0).toUpperCase() : 'U'}
             </button>
-          )}
 
-          <button
-            onClick={() => navigate('/workspace')}
-            className="bg-gradient-to-r from-[#aa3bff] to-indigo-600 hover:brightness-110 text-white font-bold px-4 py-1.5 rounded-lg text-xs shadow-lg shadow-[#aa3bff]/20 transition-all flex items-center gap-1.5"
-          >
-            ▶ Launch IDE
-          </button>
+            {showUserMenu && (
+              <div className="absolute right-0 mt-2 w-64 bg-[#2d2e31] border border-[#3c4043] rounded-2xl p-4 shadow-2xl z-50">
+                <div className="text-center pb-3 border-b border-[#3c4043]">
+                  <div className="w-12 h-12 rounded-full bg-[#8ab4f8] text-[#202124] font-bold text-lg flex items-center justify-center mx-auto mb-2">
+                    {user?.displayName ? user.displayName.charAt(0).toUpperCase() : 'U'}
+                  </div>
+                  <div className="font-medium text-sm text-[#e8eaed]">{user?.displayName}</div>
+                  <div className="text-xs text-[#9aa0a6] truncate">{user?.userId}</div>
+                  <div className="mt-1 text-[11px] font-mono px-2 py-0.5 rounded-full bg-[#3c4043] text-[#8ab4f8] inline-block font-semibold uppercase">
+                    {user?.role}
+                  </div>
+                </div>
 
-          <button
-            onClick={() => {
-              logout();
-              navigate('/login');
-            }}
-            className="text-gray-500 hover:text-red-400 text-xs px-2 py-1 rounded transition-colors"
-            title="Sign out"
-          >
-            Logout
-          </button>
+                {credits && (
+                  <div className="py-2.5 px-1 border-b border-[#3c4043] text-xs flex justify-between items-center font-mono">
+                    <span className="text-[#9aa0a6]">Compute Credits:</span>
+                    <span className="text-[#8ab4f8] font-bold">{credits.remaining.toFixed(1)} CR</span>
+                  </div>
+                )}
+
+                <div className="pt-3">
+                  <button
+                    onClick={() => { logout(); navigate('/login'); }}
+                    className="w-full py-2 text-center text-xs font-semibold text-red-400 hover:bg-[#3c4043] rounded-lg transition-colors"
+                  >
+                    Sign out of Ace Classroom
+                  </button>
+                </div>
+              </div>
+            )}
+          </div>
         </div>
       </header>
 
-      {/* ── Main Executive Workspace Canvas ── */}
-      <div className="flex-1 p-6 max-w-7xl w-full mx-auto space-y-6">
-        {/* Error notification banner */}
+      {/* ── Google Classroom Side Drawer / Sidebar ── */}
+      {showSideDrawer && (
+        <div className="fixed inset-0 z-50 flex">
+          <div
+            className="fixed inset-0 bg-black/60 transition-opacity"
+            onClick={() => setShowSideDrawer(false)}
+          />
+          <div className="relative w-72 bg-[#28292c] border-r border-[#3c4043] h-full p-4 flex flex-col justify-between shadow-2xl z-10 animate-in slide-in-from-left duration-200">
+            <div className="space-y-4">
+              <div className="flex items-center gap-3 px-2 py-1 text-sm font-semibold text-[#8ab4f8]">
+                <svg className="w-5 h-5 text-[#8ab4f8]" fill="currentColor" viewBox="0 0 24 24">
+                  <path d="M10 20v-6h4v6h5v-8h3L12 3 2 12h3v8z"/>
+                </svg>
+                Classes Overview
+              </div>
+
+              <div className="border-t border-[#3c4043] pt-3 space-y-1">
+                <div className="text-[11px] font-bold uppercase tracking-wider text-[#9aa0a6] px-3 mb-1">
+                  {isFaculty ? 'Teaching' : 'Enrolled'}
+                </div>
+                {courses.map((c) => (
+                  <div
+                    key={c.id}
+                    onClick={() => {
+                      setShowSideDrawer(false);
+                      navigate(isFaculty ? `/teacher/courses/${c.id}` : '/workspace');
+                    }}
+                    className="flex items-center gap-3 px-3 py-2 rounded-lg text-xs text-[#e8eaed] hover:bg-[#3c4043] cursor-pointer transition-colors"
+                  >
+                    <span className="w-6 h-6 rounded-full bg-[#1967d2] text-white flex items-center justify-center font-bold text-[10px]">
+                      {c.course_code ? c.course_code.charAt(0) : 'C'}
+                    </span>
+                    <div className="truncate">
+                      <div className="font-semibold truncate">{c.course_title || c.section_number}</div>
+                      <div className="text-[10px] text-[#9aa0a6]">{c.course_code}</div>
+                    </div>
+                  </div>
+                ))}
+              </div>
+
+              <div className="border-t border-[#3c4043] pt-3 space-y-1 text-xs">
+                <div
+                  onClick={() => { setShowSideDrawer(false); navigate('/workspace'); }}
+                  className="flex items-center gap-3 px-3 py-2 rounded-lg text-[#e8eaed] hover:bg-[#3c4043] cursor-pointer"
+                >
+                  <span>💻</span> Cloud IDE Workspace
+                </div>
+                <div
+                  onClick={() => { setShowSideDrawer(false); navigate('/arena'); }}
+                  className="flex items-center gap-3 px-3 py-2 rounded-lg text-[#e8eaed] hover:bg-[#3c4043] cursor-pointer"
+                >
+                  <span>🏆</span> CTF & CP Arena
+                </div>
+                <div
+                  onClick={() => { setShowSideDrawer(false); navigate('/exams'); }}
+                  className="flex items-center gap-3 px-3 py-2 rounded-lg text-[#e8eaed] hover:bg-[#3c4043] cursor-pointer"
+                >
+                  <span>⏱</span> Monitored Exams
+                </div>
+                <div
+                  onClick={() => { setShowSideDrawer(false); navigate('/catalog'); }}
+                  className="flex items-center gap-3 px-3 py-2 rounded-lg text-[#e8eaed] hover:bg-[#3c4043] cursor-pointer"
+                >
+                  <span>📖</span> Course Catalog
+                </div>
+              </div>
+            </div>
+
+            <div className="border-t border-[#3c4043] pt-3 text-xs text-[#9aa0a6] px-2">
+              Ace 2.0 Academic Cloud · Zero-Trust
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* ── Main Google Classroom Canvas ── */}
+      <main className="flex-1 p-6 max-w-7xl w-full mx-auto space-y-6">
+        {/* Top Filter Chips */}
+        <div className="flex flex-wrap items-center justify-between gap-3 pb-2 border-b border-[#3c4043]/60">
+          <div className="flex items-center gap-2">
+            <span className="text-xs text-[#9aa0a6] font-semibold uppercase tracking-wider">Semester:</span>
+            <select
+              value={selectedSemesterFilter}
+              onChange={(e) => setSelectedSemesterFilter(e.target.value)}
+              className="bg-[#303134] border border-[#3c4043] text-xs text-[#e8eaed] rounded-lg px-3 py-1.5 outline-none focus:border-[#8ab4f8]"
+            >
+              <option value="all">All Active Terms</option>
+              {catalogStore.semesters.map((s) => (
+                <option key={s.id} value={s.name}>
+                  {s.name}
+                </option>
+              ))}
+            </select>
+          </div>
+
+          <div className="flex items-center gap-3">
+            {isFaculty && (
+              <button
+                onClick={() => setShowCreateModal(true)}
+                className="bg-[#8ab4f8] hover:bg-[#aecbfa] text-[#202124] font-semibold px-4 py-1.5 rounded-lg text-xs transition-colors shadow flex items-center gap-1.5"
+              >
+                + Create class
+              </button>
+            )}
+            {isStudent && (
+              <button
+                onClick={() => navigate('/student/courses')}
+                className="bg-[#8ab4f8] hover:bg-[#aecbfa] text-[#202124] font-semibold px-4 py-1.5 rounded-lg text-xs transition-colors shadow flex items-center gap-1.5"
+              >
+                + Join class
+              </button>
+            )}
+          </div>
+        </div>
+
         {error && (
-          <div className="bg-red-950/40 border border-red-800 text-red-300 px-4 py-3 rounded-xl text-sm flex items-center justify-between shadow-lg">
-            <span>{error}</span>
+          <div className="bg-red-950/40 border border-red-800 text-red-300 px-4 py-3 rounded-xl text-sm">
+            {error}
           </div>
         )}
 
-        {/* ── KPI & Telemetry Highlights ── */}
-        <section className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-          <div className="bg-[#1e1e1e] border border-gray-800/90 rounded-2xl p-5 relative overflow-hidden shadow-xl group hover:border-[#aa3bff]/50 transition-colors">
-            <div className="flex items-center justify-between">
-              <span className="text-xs font-semibold uppercase tracking-wider text-gray-400">
-                Active Courses
-              </span>
-              <span className="p-2 rounded-lg bg-[#aa3bff]/10 text-[#aa3bff] text-sm">📚</span>
-            </div>
-            <div className="text-3xl font-extrabold text-white mt-2 font-mono tracking-tight">
-              {courses.length}
-            </div>
-            <div className="text-xs text-gray-500 mt-1 flex items-center gap-1">
-              <span className="text-emerald-400 font-medium">● Operational</span>
-              <span>· {catalogStore.semesters.length} Semesters Active</span>
-            </div>
+        {/* Loading Spinner */}
+        {loading && (
+          <div className="py-20 text-center space-y-3">
+            <div className="inline-block w-8 h-8 border-3 border-[#8ab4f8] border-t-transparent rounded-full animate-spin"></div>
+            <p className="text-xs text-[#9aa0a6]">Loading your Google Classroom dashboard...</p>
           </div>
+        )}
 
-          <div className="bg-[#1e1e1e] border border-gray-800/90 rounded-2xl p-5 relative overflow-hidden shadow-xl group hover:border-emerald-500/50 transition-colors">
-            <div className="flex items-center justify-between">
-              <span className="text-xs font-semibold uppercase tracking-wider text-gray-400">
-                Code Submissions
-              </span>
-              <span className="p-2 rounded-lg bg-emerald-950/50 text-emerald-400 text-sm">⚡</span>
+        {/* Empty State */}
+        {!loading && filteredCourses.length === 0 && (
+          <div className="bg-[#28292c] border border-[#3c4043] rounded-2xl p-16 text-center space-y-4 max-w-md mx-auto my-10 shadow-xl">
+            <div className="w-16 h-16 rounded-full bg-[#3c4043] flex items-center justify-center text-3xl mx-auto">
+              🎓
             </div>
-            <div className="text-3xl font-extrabold text-emerald-400 mt-2 font-mono tracking-tight">
-              {submissions.length}
-            </div>
-            <div className="text-xs text-gray-500 mt-1 flex items-center gap-1">
-              <span className="text-emerald-400 font-medium">{gradedCount} Graded</span>
-              <span>· Auto-Grader Realtime</span>
-            </div>
+            <h3 className="text-lg font-bold text-white">Don't see your existing classes?</h3>
+            <p className="text-xs text-[#9aa0a6] leading-relaxed">
+              {isFaculty
+                ? 'Create your first course offering section to publish assignments and automated code grading.'
+                : 'Ask your professor for the class enrollment code or browse available courses in the catalog.'}
+            </p>
+            <button
+              onClick={() => (isFaculty ? setShowCreateModal(true) : navigate('/student/courses'))}
+              className="bg-[#8ab4f8] hover:bg-[#aecbfa] text-[#202124] font-bold px-5 py-2 rounded-lg text-xs transition-colors"
+            >
+              {isFaculty ? 'Create a class' : 'Browse Course Catalog'}
+            </button>
           </div>
+        )}
 
-          <div className="bg-[#1e1e1e] border border-gray-800/90 rounded-2xl p-5 relative overflow-hidden shadow-xl group hover:border-indigo-500/50 transition-colors">
-            <div className="flex items-center justify-between">
-              <span className="text-xs font-semibold uppercase tracking-wider text-gray-400">
-                Arena & CTF Rank
-              </span>
-              <span className="p-2 rounded-lg bg-indigo-950/50 text-indigo-400 text-sm">🏆</span>
-            </div>
-            <div className="text-3xl font-extrabold text-indigo-400 mt-2 font-mono tracking-tight">
-              #1 <span className="text-xs text-gray-400 font-sans font-normal">(1,450 PTS)</span>
-            </div>
-            <div className="text-xs text-gray-500 mt-1 flex items-center justify-between">
-              <span>ByteKnights (DU)</span>
-              <span
-                onClick={() => navigate('/arena')}
-                className="text-[#aa3bff] hover:underline cursor-pointer"
+        {/* ── Google Classroom Card Grid ── */}
+        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-6">
+          {filteredCourses.map((course, idx) => {
+            const gradient = HEADER_GRADIENTS[idx % HEADER_GRADIENTS.length];
+            const courseAssignments = assignments[course.id] || [];
+            const upcomingAssignment = courseAssignments.find((a) => !submissions.some((s) => s.assignment_id === a.id));
+
+            return (
+              <div
+                key={course.id}
+                className="bg-[#28292c] border border-[#3c4043] hover:border-[#5f6368] rounded-xl overflow-hidden shadow-lg hover:shadow-2xl transition-all flex flex-col justify-between group"
               >
-                Open Arena →
-              </span>
-            </div>
-          </div>
+                {/* Google Card Header with Gradient */}
+                <div className={`p-4 bg-gradient-to-r ${gradient} text-white relative min-h-[120px] flex flex-col justify-between cursor-pointer`}
+                  onClick={() => navigate(isFaculty ? `/teacher/courses/${course.id}` : '/workspace')}
+                >
+                  <div className="flex items-start justify-between">
+                    <div>
+                      <h2 className="text-lg font-bold leading-snug group-hover:underline line-clamp-1">
+                        {course.course_title || course.section_number}
+                      </h2>
+                      <p className="text-xs text-white/80 font-mono mt-0.5">
+                        {course.course_code || 'CS-ACAD'} · Sec {course.section_number}
+                      </p>
+                    </div>
 
-          <div className="bg-[#1e1e1e] border border-gray-800/90 rounded-2xl p-5 relative overflow-hidden shadow-xl group hover:border-blue-500/50 transition-colors">
-            <div className="flex items-center justify-between">
-              <span className="text-xs font-semibold uppercase tracking-wider text-gray-400">
-                Isolation Sandbox
-              </span>
-              <span className="p-2 rounded-lg bg-blue-950/50 text-blue-400 text-sm">🛡️</span>
-            </div>
-            <div className="text-3xl font-extrabold text-blue-400 mt-2 font-mono tracking-tight">
-              0.0ms
-            </div>
-            <div className="text-xs text-gray-500 mt-1 flex items-center gap-1">
-              <span className="text-emerald-400">✓ Warm Pool Ready</span>
-              <span>· 12 K8s Pods</span>
-            </div>
-          </div>
-        </section>
+                    {/* Options 3-dots */}
+                    <button
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        navigate(isFaculty ? `/teacher/courses/${course.id}` : '/workspace');
+                      }}
+                      className="text-white/80 hover:text-white p-1 rounded-full hover:bg-black/20"
+                    >
+                      <svg className="w-5 h-5" fill="currentColor" viewBox="0 0 24 24">
+                        <path d="M12 8c1.1 0 2-.9 2-2s-.9-2-2-2-2 .9-2 2 .9 2 2 2zm0 2c-1.1 0-2 .9-2 2s.9 2 2 2 2-.9 2-2-.9-2-2-2zm0 6c-1.1 0-2 .9-2 2s.9 2 2 2 2-.9 2-2-.9-2-2-2z"/>
+                      </svg>
+                    </button>
+                  </div>
 
-        {/* ── Course Offerings & Interactive Classroom Center ── */}
-        <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
-          {/* Main Courses Column */}
-          <div className="lg:col-span-8 space-y-4">
-            {/* Control Bar: Search, Semester Filter & Create Action */}
-            <div className="bg-[#1e1e1e] border border-gray-800 rounded-2xl p-4 flex flex-wrap items-center justify-between gap-3 shadow-lg">
-              <div className="flex flex-1 items-center gap-2 min-w-[240px]">
+                  <div className="text-[11px] text-white/90 flex items-center justify-between">
+                    <span>🗓 {course.semester_name || 'Fall 2026'}</span>
+                    <span className="bg-black/20 px-2 py-0.5 rounded font-mono text-[10px]">
+                      {isStudent ? 'Enrolled' : 'Faculty'}
+                    </span>
+                  </div>
+                </div>
+
+                {/* Card Body: Due Assignments / Quick Stats */}
+                <div className="p-4 flex-1 flex flex-col justify-between space-y-3 min-h-[110px] bg-[#28292c]">
+                  {upcomingAssignment ? (
+                    <div className="space-y-1">
+                      <div className="text-[11px] text-[#9aa0a6] uppercase tracking-wider font-bold">Due Soon</div>
+                      <div
+                        onClick={() => navigate('/workspace')}
+                        className="text-xs text-[#8ab4f8] hover:underline cursor-pointer font-medium line-clamp-2"
+                      >
+                        {upcomingAssignment.title} ({upcomingAssignment.max_marks} pts)
+                      </div>
+                    </div>
+                  ) : (
+                    <div className="text-xs text-[#9aa0a6] py-2 italic">
+                      Woohoo, no work due soon!
+                    </div>
+                  )}
+
+                  {/* Submission status tally */}
+                  <div className="flex items-center justify-between text-[11px] text-[#9aa0a6] pt-2 border-t border-[#3c4043]">
+                    <span>{courseAssignments.length} Assignments</span>
+                    {isFaculty && (
+                      <span
+                        onClick={() => navigate(`/teacher/courses/${course.id}/gradebook`)}
+                        className="text-[#8ab4f8] hover:underline cursor-pointer font-medium"
+                      >
+                        Gradebook →
+                      </span>
+                    )}
+                  </div>
+                </div>
+
+                {/* Google Card Bottom Action Bar */}
+                <div className="px-4 py-2.5 bg-[#202124] border-t border-[#3c4043] flex items-center justify-end gap-3 text-[#9aa0a6]">
+                  {isFaculty && (
+                    <button
+                      onClick={() => navigate(`/teacher/courses/${course.id}/gradebook`)}
+                      className="hover:text-[#8ab4f8] transition-colors p-1"
+                      title="Open Gradebook"
+                    >
+                      <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M9 19v-6a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2a2 2 0 002-2zm0 0V9a2 2 0 012-2h2a2 2 0 012 2v10m-6 0a2 2 0 002 2h2a2 2 0 002-2m0 0V5a2 2 0 012-2h2a2 2 0 012 2v14a2 2 0 01-2 2h-2a2 2 0 01-2-2z" />
+                      </svg>
+                    </button>
+                  )}
+
+                  <button
+                    onClick={() => navigate('/workspace')}
+                    className="hover:text-[#8ab4f8] transition-colors p-1"
+                    title="Launch Code Editor"
+                  >
+                    <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M10 20l4-16m4 4l4 4-4 4M6 16l-4-4 4-4" />
+                    </svg>
+                  </button>
+
+                  <button
+                    onClick={() => navigate(isFaculty ? `/teacher/courses/${course.id}` : `/teacher/courses/${course.id}`)}
+                    className="hover:text-[#8ab4f8] transition-colors p-1"
+                    title="Open Folder / Class Details"
+                  >
+                    <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M3 7v10a2 2 0 002 2h14a2 2 0 002-2V9a2 2 0 00-2-2h-6l-2-2H5a2 2 0 00-2 2z" />
+                    </svg>
+                  </button>
+                </div>
+              </div>
+            );
+          })}
+        </div>
+      </main>
+
+      {/* ── Google Modal: Create Class (Faculty) ── */}
+      {showCreateModal && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
+          <div
+            className="fixed inset-0 bg-black/70 backdrop-blur-sm"
+            onClick={() => setShowCreateModal(false)}
+          />
+          <div className="relative bg-[#28292c] border border-[#3c4043] rounded-2xl max-w-md w-full p-6 shadow-2xl z-10 space-y-5 animate-in zoom-in-95 duration-150">
+            <div className="flex items-center justify-between border-b border-[#3c4043] pb-3">
+              <h2 className="text-lg font-bold text-white">Create class</h2>
+              <button
+                onClick={() => setShowCreateModal(false)}
+                className="text-[#9aa0a6] hover:text-white"
+              >
+                ✕
+              </button>
+            </div>
+
+            {createError && (
+              <p className="text-red-300 bg-red-950/50 p-2.5 rounded-lg border border-red-800 text-xs">
+                {createError}
+              </p>
+            )}
+
+            <form onSubmit={handleCreateCourse} className="space-y-4">
+              <div>
+                <label className="block text-xs font-semibold text-[#9aa0a6] mb-1">
+                  Course from Catalog (required)
+                </label>
+                <select
+                  value={newCatalogId}
+                  onChange={(e) => setNewCatalogId(e.target.value)}
+                  className="w-full bg-[#1f2023] border border-[#3c4043] rounded-lg px-3 py-2 text-xs text-white outline-none focus:border-[#8ab4f8]"
+                  required
+                >
+                  <option value="">— Select Catalog Course —</option>
+                  {catalogStore.catalog.map((c) => (
+                    <option key={c.id} value={c.id}>
+                      {c.code} — {c.title} ({c.credits} Credits)
+                    </option>
+                  ))}
+                </select>
+              </div>
+
+              <div>
+                <label className="block text-xs font-semibold text-[#9aa0a6] mb-1">
+                  Section identifier (required)
+                </label>
                 <input
                   type="text"
-                  value={searchQuery}
-                  onChange={(e) => setSearchQuery(e.target.value)}
-                  placeholder="Search courses by code, title, or section..."
-                  className="w-full bg-[#141414] border border-gray-700/80 rounded-xl px-3.5 py-2 text-xs text-white placeholder-gray-500 outline-none focus:border-[#aa3bff] transition-colors"
+                  value={newSection}
+                  onChange={(e) => setNewSection(e.target.value)}
+                  placeholder="e.g. Section 01 / Lab A"
+                  className="w-full bg-[#1f2023] border border-[#3c4043] rounded-lg px-3 py-2 text-xs text-white outline-none focus:border-[#8ab4f8]"
+                  required
                 />
               </div>
 
-              <div className="flex items-center gap-2">
+              <div>
+                <label className="block text-xs font-semibold text-[#9aa0a6] mb-1">
+                  Academic Semester
+                </label>
                 <select
-                  value={selectedSemesterFilter}
-                  onChange={(e) => setSelectedSemesterFilter(e.target.value)}
-                  className="bg-[#141414] border border-gray-700/80 rounded-xl px-3 py-2 text-xs text-gray-300 outline-none focus:border-[#aa3bff]"
+                  value={newSemesterId}
+                  onChange={(e) => setNewSemesterId(e.target.value)}
+                  className="w-full bg-[#1f2023] border border-[#3c4043] rounded-lg px-3 py-2 text-xs text-white outline-none focus:border-[#8ab4f8]"
+                  required
                 >
-                  <option value="all">All Semesters</option>
+                  <option value="">— Select Semester —</option>
                   {catalogStore.semesters.map((s) => (
-                    <option key={s.id} value={s.name}>
+                    <option key={s.id} value={s.id}>
                       {s.name}
                     </option>
                   ))}
                 </select>
-
-                {isFaculty && (
-                  <button
-                    onClick={() => setShowCreateCourse(!showCreateCourse)}
-                    className="bg-[#aa3bff] hover:bg-[#912ee6] text-white font-semibold px-4 py-2 rounded-xl text-xs transition-all shadow-md shadow-[#aa3bff]/20 flex items-center gap-1.5"
-                  >
-                    {showCreateCourse ? 'Cancel' : '+ New Offering'}
-                  </button>
-                )}
-              </div>
-            </div>
-
-            {/* Create Offering Form */}
-            {showCreateCourse && (
-              <div className="bg-[#1c1c1c] border border-[#aa3bff]/60 rounded-2xl p-5 space-y-4 shadow-2xl animate-in fade-in duration-200">
-                <div className="flex items-center justify-between border-b border-gray-800 pb-2">
-                  <h3 className="text-sm font-bold text-white flex items-center gap-2">
-                    <span className="w-2.5 h-2.5 rounded-full bg-[#aa3bff]"></span>
-                    Create Course Offering Section
-                  </h3>
-                  <span className="text-xs text-gray-500">Auto-provisions roster & grader</span>
-                </div>
-
-                {createError && (
-                  <p className="text-red-400 text-xs bg-red-950/40 p-2.5 rounded-lg border border-red-800">
-                    {createError}
-                  </p>
-                )}
-
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                  <div>
-                    <label className="block text-xs text-gray-400 mb-1 font-semibold">Course Catalog Entry</label>
-                    <select
-                      value={newCatalogId}
-                      onChange={(e) => setNewCatalogId(e.target.value)}
-                      className="w-full bg-[#121212] border border-gray-700 rounded-xl px-3 py-2 text-xs text-white outline-none focus:border-[#aa3bff]"
-                    >
-                      <option value="">— Select Catalog Course —</option>
-                      {catalogStore.catalog.map((c) => (
-                        <option key={c.id} value={c.id}>
-                          {c.code} — {c.title} ({c.credits} Credits)
-                        </option>
-                      ))}
-                    </select>
-                  </div>
-
-                  <div>
-                    <label className="block text-xs text-gray-400 mb-1 font-semibold">Academic Semester</label>
-                    <select
-                      value={newSemesterId}
-                      onChange={(e) => setNewSemesterId(e.target.value)}
-                      className="w-full bg-[#121212] border border-gray-700 rounded-xl px-3 py-2 text-xs text-white outline-none focus:border-[#aa3bff]"
-                    >
-                      <option value="">— Select Academic Semester —</option>
-                      {catalogStore.semesters.map((s) => (
-                        <option key={s.id} value={s.id}>
-                          {s.name}
-                        </option>
-                      ))}
-                    </select>
-                  </div>
-                </div>
-
-                <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-                  <div className="sm:col-span-2">
-                    <label className="block text-xs text-gray-400 mb-1 font-semibold">Section Identifier</label>
-                    <input
-                      value={newSection}
-                      onChange={(e) => setNewSection(e.target.value)}
-                      placeholder="e.g. CS101-Section A"
-                      className="w-full bg-[#121212] border border-gray-700 rounded-xl px-3 py-2 text-xs text-white outline-none focus:border-[#aa3bff]"
-                    />
-                  </div>
-                  <div>
-                    <label className="block text-xs text-gray-400 mb-1 font-semibold">Seat Capacity</label>
-                    <input
-                      value={newCapacity}
-                      onChange={(e) => setNewCapacity(e.target.value)}
-                      placeholder="40"
-                      type="number"
-                      className="w-full bg-[#121212] border border-gray-700 rounded-xl px-3 py-2 text-xs text-white outline-none focus:border-[#aa3bff]"
-                    />
-                  </div>
-                </div>
-
-                <div className="flex justify-end pt-2">
-                  <button
-                    onClick={handleCreateCourseFull}
-                    className="bg-[#aa3bff] hover:bg-[#912ee6] text-white px-5 py-2 rounded-xl text-xs font-bold transition-colors shadow-lg"
-                  >
-                    Confirm & Publish Section
-                  </button>
-                </div>
-              </div>
-            )}
-
-            {/* Courses List */}
-            {loading && (
-              <div className="bg-[#1e1e1e] border border-gray-800 rounded-2xl p-12 text-center text-gray-400 text-xs">
-                <div className="inline-block w-6 h-6 border-2 border-[#aa3bff] border-t-transparent rounded-full animate-spin mb-3"></div>
-                <p>Loading course offerings and gradebook data...</p>
-              </div>
-            )}
-
-            {!loading && filteredCourses.length === 0 && (
-              <div className="bg-[#1e1e1e] border border-gray-800 rounded-2xl p-12 text-center space-y-3">
-                <div className="text-4xl">📚</div>
-                <h3 className="text-base font-bold text-gray-200">No course offerings found</h3>
-                <p className="text-xs text-gray-500 max-w-sm mx-auto">
-                  {isFaculty
-                    ? 'You have not created any course offerings for this semester yet. Click "+ New Offering" to begin.'
-                    : 'You are not enrolled in any matching courses. Browse the catalog to join courses.'}
-                </p>
-                {isStudent && (
-                  <button
-                    onClick={() => navigate('/student/courses')}
-                    className="bg-[#aa3bff] hover:bg-[#912ee6] px-4 py-2 rounded-xl text-xs font-semibold"
-                  >
-                    Browse Available Courses
-                  </button>
-                )}
-              </div>
-            )}
-
-            <div className="space-y-3">
-              {filteredCourses.map((course) => {
-                const isExpanded = expandedCourse === course.id;
-                return (
-                  <div
-                    key={course.id}
-                    className={`bg-[#1e1e1e] border rounded-2xl overflow-hidden transition-all duration-200 ${
-                      isExpanded
-                        ? 'border-[#aa3bff] shadow-xl shadow-[#aa3bff]/5'
-                        : 'border-gray-800 hover:border-gray-700'
-                    }`}
-                  >
-                    <button
-                      onClick={() => handleToggleCourse(course.id)}
-                      className="w-full flex items-center justify-between px-5 py-4 hover:bg-[#222222] transition-colors text-left"
-                    >
-                      <div className="flex items-center gap-4">
-                        <div className="w-10 h-10 rounded-xl bg-[#252525] border border-gray-700 flex items-center justify-center text-[#aa3bff] font-mono font-bold text-sm">
-                          {course.course_code ? course.course_code.slice(0, 3) : 'CSE'}
-                        </div>
-                        <div>
-                          <div className="flex items-center gap-2">
-                            <span className="text-[#aa3bff] font-mono font-bold text-xs">
-                              {course.course_code || 'CS-COURSE'}
-                            </span>
-                            <span className="text-white font-semibold text-sm">
-                              {course.course_title || course.section_number}
-                            </span>
-                            {course.section_number && course.course_title && (
-                              <span className="text-xs px-2 py-0.5 rounded bg-[#141414] text-gray-400 font-mono">
-                                Sec {course.section_number}
-                              </span>
-                            )}
-                          </div>
-                          <div className="flex items-center gap-3 text-xs text-gray-500 mt-1 font-mono">
-                            {course.semester_name && <span>🗓 {course.semester_name}</span>}
-                            {isStudent && course.enrollment_id && (
-                              <span className="text-emerald-400 font-medium">✓ Enrolled</span>
-                            )}
-                          </div>
-                        </div>
-                      </div>
-
-                      <div className="flex items-center gap-3">
-                        <span className="text-xs text-gray-500 font-mono hidden sm:inline">
-                          {isExpanded ? 'Collapse' : 'View Assignments & Modules'}
-                        </span>
-                        <span
-                          className={`text-gray-400 text-xs transition-transform duration-200 ${
-                            isExpanded ? 'rotate-180 text-[#aa3bff]' : ''
-                          }`}
-                        >
-                          ▼
-                        </span>
-                      </div>
-                    </button>
-
-                    {/* Expanded Course Drawer */}
-                    {isExpanded && (
-                      <div className="border-t border-gray-800/90 bg-[#161616] p-5 space-y-5 animate-in slide-in-from-top-2 duration-200">
-                        {/* Course Quick Action Tabs */}
-                        <div className="flex flex-wrap items-center justify-between gap-2 border-b border-gray-800 pb-3">
-                          <div className="flex items-center gap-2">
-                            <span className="text-xs font-bold uppercase tracking-wider text-gray-400">
-                              Active Assignments & Labs
-                            </span>
-                          </div>
-
-                          <div className="flex items-center gap-2">
-                            {isFaculty && (
-                              <>
-                                <button
-                                  onClick={() => navigate(`/teacher/courses/${course.id}`)}
-                                  className="border border-gray-700 hover:border-[#aa3bff] px-3 py-1 rounded-lg text-xs font-semibold text-gray-300 transition-colors"
-                                >
-                                  Manage Course
-                                </button>
-                                <button
-                                  onClick={() => navigate(`/teacher/courses/${course.id}/gradebook`)}
-                                  className="bg-indigo-950/60 border border-indigo-700 hover:bg-indigo-900/60 text-indigo-300 px-3 py-1 rounded-lg text-xs font-semibold transition-colors"
-                                >
-                                  Full Gradebook
-                                </button>
-                                <button
-                                  onClick={() => navigate(`/teacher/courses/${course.id}/modules`)}
-                                  className="border border-gray-700 hover:border-[#aa3bff] px-3 py-1 rounded-lg text-xs font-semibold text-gray-300 transition-colors"
-                                >
-                                  Modules
-                                </button>
-                              </>
-                            )}
-                            {isStudent && (
-                              <button
-                                onClick={() => navigate('/workspace')}
-                                className="bg-[#aa3bff] hover:bg-[#912ee6] text-white px-3 py-1 rounded-lg text-xs font-bold transition-colors"
-                              >
-                                Launch Sandbox
-                              </button>
-                            )}
-                          </div>
-                        </div>
-
-                        {/* Assignments List */}
-                        <AssignmentsList
-                          courseId={course.id}
-                          assignments={assignments[course.id] || []}
-                          submissions={submissions}
-                          isFaculty={isFaculty}
-                        />
-
-                        {/* Announcements Feed */}
-                        <div className="border-t border-gray-800/90 pt-4 mt-4 space-y-3">
-                          <div className="flex items-center justify-between">
-                            <h4 className="text-xs font-bold uppercase tracking-wider text-gray-400 flex items-center gap-1.5">
-                              <span>📢</span> Course Broadcasts & Updates
-                            </h4>
-                            {isFaculty && (
-                              <button
-                                onClick={() =>
-                                  setShowAnnForm(showAnnForm === course.id ? null : course.id)
-                                }
-                                className="text-xs text-[#aa3bff] font-semibold hover:underline"
-                              >
-                                {showAnnForm === course.id ? 'Cancel' : '+ New Broadcast'}
-                              </button>
-                            )}
-                          </div>
-
-                          {showAnnForm === course.id && (
-                            <div className="bg-[#1f1f1f] border border-gray-700 rounded-xl p-3.5 space-y-2.5">
-                              <input
-                                value={annTitle}
-                                onChange={(e) => setAnnTitle(e.target.value)}
-                                placeholder="Broadcast title..."
-                                className="w-full bg-[#121212] border border-gray-700 rounded-lg px-3 py-1.5 text-xs text-white outline-none focus:border-[#aa3bff]"
-                              />
-                              <textarea
-                                value={annBody}
-                                onChange={(e) => setAnnBody(e.target.value)}
-                                placeholder="Announcement details, room changes, or assignment tips..."
-                                className="w-full bg-[#121212] border border-gray-700 rounded-lg px-3 py-1.5 text-xs text-white outline-none min-h-[60px]"
-                              />
-                              <button
-                                onClick={async () => {
-                                  if (!annTitle.trim()) return;
-                                  await api.postAnnouncement(course.id, annTitle.trim(), annBody);
-                                  setAnnTitle('');
-                                  setAnnBody('');
-                                  setShowAnnForm(null);
-                                  loadAnnouncements(course.id);
-                                }}
-                                className="bg-[#aa3bff] hover:bg-[#912ee6] px-4 py-1.5 rounded-lg text-xs font-bold text-white transition-colors"
-                              >
-                                Post Announcement
-                              </button>
-                            </div>
-                          )}
-
-                          {!announcements[course.id] || announcements[course.id].length === 0 ? (
-                            <p className="text-gray-500 text-xs italic">No announcements posted for this section yet.</p>
-                          ) : (
-                            <div className="space-y-2">
-                              {announcements[course.id].map((a: any) => (
-                                <div
-                                  key={a.id}
-                                  className="bg-[#1f1f1f] border border-gray-800 rounded-xl p-3 space-y-1"
-                                >
-                                  <div className="flex items-center justify-between">
-                                    <span className="text-xs font-bold text-white">{a.title}</span>
-                                    <div className="flex items-center gap-2">
-                                      <span className="text-[11px] text-gray-500 font-mono">
-                                        {a.created_at ? new Date(a.created_at).toLocaleDateString() : ''}
-                                      </span>
-                                      {isFaculty && (
-                                        <button
-                                          onClick={() =>
-                                            api
-                                              .deleteAnnouncement(a.id)
-                                              .then(() => loadAnnouncements(course.id))
-                                          }
-                                          className="text-red-400 hover:text-red-300 text-xs font-mono"
-                                        >
-                                          ✕
-                                        </button>
-                                      )}
-                                    </div>
-                                  </div>
-                                  {a.body && <p className="text-xs text-gray-300 leading-relaxed">{a.body}</p>}
-                                </div>
-                              ))}
-                            </div>
-                          )}
-                        </div>
-                      </div>
-                    )}
-                  </div>
-                );
-              })}
-            </div>
-          </div>
-
-          {/* Right Executive Ecosystem Hub Column */}
-          <div className="lg:col-span-4 space-y-4">
-            {/* Quick Launchpad Card */}
-            <div className="bg-[#1e1e1e] border border-gray-800 rounded-2xl p-5 space-y-4 shadow-xl">
-              <div className="flex items-center justify-between border-b border-gray-800 pb-3">
-                <h3 className="text-xs font-bold uppercase tracking-wider text-gray-300 flex items-center gap-2">
-                  <span>⚡</span> Platform Quick Launch
-                </h3>
-                <span className="text-[10px] font-mono bg-emerald-950/60 text-emerald-400 px-2 py-0.5 rounded">
-                  ONLINE
-                </span>
               </div>
 
-              <div className="space-y-2.5">
+              <div>
+                <label className="block text-xs font-semibold text-[#9aa0a6] mb-1">
+                  Max capacity (seats)
+                </label>
+                <input
+                  type="number"
+                  value={newCapacity}
+                  onChange={(e) => setNewCapacity(e.target.value)}
+                  className="w-full bg-[#1f2023] border border-[#3c4043] rounded-lg px-3 py-2 text-xs text-white outline-none focus:border-[#8ab4f8]"
+                />
+              </div>
+
+              <div className="flex items-center justify-end gap-3 pt-3 border-t border-[#3c4043]">
                 <button
-                  onClick={() => navigate('/workspace')}
-                  className="w-full bg-[#252525] hover:bg-[#2d2d2d] border border-gray-700/80 hover:border-[#aa3bff] p-3 rounded-xl text-left transition-all group flex items-center justify-between"
+                  type="button"
+                  onClick={() => setShowCreateModal(false)}
+                  className="px-4 py-2 text-xs font-semibold text-[#8ab4f8] hover:bg-[#3c4043] rounded-lg transition-colors"
                 >
-                  <div>
-                    <div className="text-xs font-bold text-white group-hover:text-[#aa3bff] transition-colors">
-                      💻 Dev Code-Workspace
-                    </div>
-                    <div className="text-[11px] text-gray-400 mt-0.5">Monaco + xterm.js + WASM Engine</div>
-                  </div>
-                  <span className="text-gray-500 group-hover:text-white transition-colors">→</span>
+                  Cancel
                 </button>
-
                 <button
-                  onClick={() => navigate('/arena')}
-                  className="w-full bg-[#252525] hover:bg-[#2d2d2d] border border-gray-700/80 hover:border-indigo-500 p-3 rounded-xl text-left transition-all group flex items-center justify-between"
+                  type="submit"
+                  className="px-5 py-2 text-xs font-bold bg-[#8ab4f8] hover:bg-[#aecbfa] text-[#202124] rounded-lg transition-colors shadow"
                 >
-                  <div>
-                    <div className="text-xs font-bold text-white group-hover:text-indigo-400 transition-colors">
-                      🏆 CTF & CP Arena
-                    </div>
-                    <div className="text-[11px] text-gray-400 mt-0.5">Target Pods & Live Scoreboards</div>
-                  </div>
-                  <span className="text-gray-500 group-hover:text-white transition-colors">→</span>
-                </button>
-
-                <button
-                  onClick={() => navigate('/exams')}
-                  className="w-full bg-[#252525] hover:bg-[#2d2d2d] border border-gray-700/80 hover:border-amber-500 p-3 rounded-xl text-left transition-all group flex items-center justify-between"
-                >
-                  <div>
-                    <div className="text-xs font-bold text-white group-hover:text-amber-400 transition-colors">
-                      ⏱ Monitored Exam Center
-                    </div>
-                    <div className="text-[11px] text-gray-400 mt-0.5">Strict timers & hidden validation</div>
-                  </div>
-                  <span className="text-gray-500 group-hover:text-white transition-colors">→</span>
+                  Create
                 </button>
               </div>
-            </div>
-
-            {/* Academic Tools Navigation */}
-            <div className="bg-[#1e1e1e] border border-gray-800 rounded-2xl p-5 space-y-3 shadow-xl">
-              <h3 className="text-xs font-bold uppercase tracking-wider text-gray-300">
-                Academic Operations
-              </h3>
-
-              <div className="grid grid-cols-2 gap-2">
-                <button
-                  onClick={() => navigate('/catalog')}
-                  className="bg-[#161616] hover:bg-[#222222] border border-gray-800 p-3 rounded-xl text-left transition-colors"
-                >
-                  <div className="text-xs font-bold text-white">📖 Catalog</div>
-                  <div className="text-[10px] text-gray-500 mt-0.5">Course syllabi</div>
-                </button>
-
-                <button
-                  onClick={() => navigate('/admin/semesters')}
-                  className="bg-[#161616] hover:bg-[#222222] border border-gray-800 p-3 rounded-xl text-left transition-colors"
-                >
-                  <div className="text-xs font-bold text-white">🗓 Semesters</div>
-                  <div className="text-[10px] text-gray-500 mt-0.5">Term calendar</div>
-                </button>
-
-                {isStudent && (
-                  <>
-                    <button
-                      onClick={() => navigate('/student/courses')}
-                      className="bg-[#161616] hover:bg-[#222222] border border-gray-800 p-3 rounded-xl text-left transition-colors"
-                    >
-                      <div className="text-xs font-bold text-white">🎒 Enroll</div>
-                      <div className="text-[10px] text-gray-500 mt-0.5">Find offerings</div>
-                    </button>
-                    <button
-                      onClick={() => navigate('/student/grades')}
-                      className="bg-[#161616] hover:bg-[#222222] border border-gray-800 p-3 rounded-xl text-left transition-colors"
-                    >
-                      <div className="text-xs font-bold text-white">📊 My Grades</div>
-                      <div className="text-[10px] text-gray-500 mt-0.5">Transcript view</div>
-                    </button>
-                  </>
-                )}
-
-                {isFaculty && (
-                  <>
-                    <button
-                      onClick={() => navigate('/teacher/progress')}
-                      className="bg-[#161616] hover:bg-[#222222] border border-gray-800 p-3 rounded-xl text-left transition-colors"
-                    >
-                      <div className="text-xs font-bold text-white">📈 Analytics</div>
-                      <div className="text-[10px] text-gray-500 mt-0.5">Cohort telemetry</div>
-                    </button>
-                    <button
-                      onClick={() => navigate('/teacher/exams/new')}
-                      className="bg-[#161616] hover:bg-[#222222] border border-gray-800 p-3 rounded-xl text-left transition-colors"
-                    >
-                      <div className="text-xs font-bold text-white">✍️ Create Exam</div>
-                      <div className="text-[10px] text-gray-500 mt-0.5">Test builder</div>
-                    </button>
-                  </>
-                )}
-              </div>
-            </div>
+            </form>
           </div>
         </div>
-      </div>
+      )}
     </div>
   );
 };
-
-// ─── Subcomponent: Assignments & Auto-Grader Telemetry Row ───
-function AssignmentsList({
-  courseId,
-  assignments,
-  submissions,
-  isFaculty,
-}: {
-  courseId: string;
-  assignments: Assignment[];
-  submissions: any[];
-  isFaculty?: boolean;
-}) {
-  const navigate = useNavigate();
-
-  if (assignments.length === 0) {
-    return (
-      <div className="text-center py-4 bg-[#141414] border border-gray-800/80 rounded-xl space-y-2">
-        <p className="text-gray-500 text-xs">No active assignments created for this offering yet.</p>
-        {isFaculty && (
-          <button
-            onClick={() => navigate(`/teacher/courses/${courseId}`)}
-            className="text-xs text-[#aa3bff] font-bold hover:underline"
-          >
-            + Create First Assignment with Hidden Tests
-          </button>
-        )}
-      </div>
-    );
-  }
-
-  return (
-    <div className="space-y-2">
-      {assignments.map((a) => {
-        const sub = submissions.find((s) => s.assignment_id === a.id);
-        const isPassed = sub && sub.tests_passed === sub.tests_total && sub.tests_total > 0;
-
-        return (
-          <div
-            key={a.id}
-            className="bg-[#181818] border border-gray-800 hover:border-gray-700 rounded-xl p-3.5 flex items-center justify-between transition-colors text-xs"
-          >
-            <div className="space-y-1">
-              <div className="flex items-center gap-2">
-                <span className="font-bold text-white text-xs">{a.title}</span>
-                <span className="text-[10px] font-mono px-2 py-0.5 rounded bg-gray-800 text-gray-300">
-                  {a.max_marks} Marks
-                </span>
-                {a.due_date && (
-                  <span className="text-[11px] text-gray-500">
-                    Due: {new Date(a.due_date).toLocaleDateString()}
-                  </span>
-                )}
-              </div>
-
-              {a.description && (
-                <p className="text-gray-400 text-[11px] line-clamp-1">{a.description}</p>
-              )}
-            </div>
-
-            <div className="flex items-center gap-3">
-              {sub ? (
-                <div className="text-right">
-                  <div
-                    className={`font-mono font-bold text-xs ${
-                      isPassed ? 'text-emerald-400' : 'text-amber-400'
-                    }`}
-                  >
-                    {sub.marks_awarded != null ? `${sub.marks_awarded} / ${a.max_marks}` : 'Submitted'}
-                  </div>
-                  <div className="text-[10px] text-gray-500 font-mono">
-                    {sub.tests_passed !== undefined
-                      ? `${sub.tests_passed}/${sub.tests_total} Tests Passed`
-                      : 'Awaiting Grading'}
-                  </div>
-                </div>
-              ) : (
-                <span className="text-gray-500 font-mono text-[11px]">Unsubmitted</span>
-              )}
-
-              <button
-                onClick={() => navigate('/workspace')}
-                className={`px-3 py-1.5 rounded-lg font-bold text-xs transition-all ${
-                  sub
-                    ? 'border border-gray-700 hover:border-[#aa3bff] text-gray-300 hover:text-white'
-                    : 'bg-[#aa3bff] hover:bg-[#912ee6] text-white shadow-sm shadow-[#aa3bff]/20'
-                }`}
-              >
-                {sub ? 'Resubmit Code' : 'Solve in IDE'}
-              </button>
-            </div>
-          </div>
-        );
-      })}
-    </div>
-  );
-}
