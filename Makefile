@@ -190,8 +190,8 @@ dev-seed:
 	@echo "Done."
 
 dev-gateway:
-	@echo "Starting Local API Gateway on port 8081 (Hot Reload Enabled)..."
-	cd src/api-gateway && REDIS_HOST=localhost ENV=development DATABASE_URL='postgresql://postgres:postgres@127.0.0.1:5432/polyglot' ../../.venv/Scripts/python.exe -m uvicorn main:app --app-dir src --host 0.0.0.0 --port 8081 --reload
+	@echo "Starting Local API Gateway on port 8080 (Hot Reload Enabled)..."
+	cd src/api-gateway && USE_LOCAL_DB=true REDIS_HOST=localhost ENV=dev_local ../../.venv/Scripts/python.exe -m uvicorn main:app --app-dir src --host 0.0.0.0 --port 8080 --reload
 
 dev-orchestrator:
 	@echo "Starting Local Environment Orchestrator (Hot Reload Enabled)..."
