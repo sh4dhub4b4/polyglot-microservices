@@ -283,6 +283,45 @@ class ApiClient {
       body: JSON.stringify({ enabled }),
     });
   }
+
+  // ─── Arena / CTF ───
+  getChallenges(params?: { category?: string; difficulty?: string }) {
+    const q = new URLSearchParams();
+    if (params?.category) q.append('category', params.category);
+    if (params?.difficulty) q.append('difficulty', params.difficulty);
+    const qs = q.toString() ? `?${q.toString()}` : '';
+    return this.request<any[]>(`/arena/challenges${qs}`);
+  }
+
+  deployTarget(challengeId: string) {
+    return this.request<any>(`/arena/challenges/${challengeId}/deploy`, { method: 'POST' });
+  }
+
+  terminateTarget(challengeId: string) {
+    return this.request<any>(`/arena/challenges/${challengeId}/terminate`, { method: 'POST' });
+  }
+
+  submitFlag(challengeId: string, flag: string) {
+    return this.request<any>(`/arena/challenges/${challengeId}/submit-flag`, {
+      method: 'POST',
+      body: JSON.stringify({ flag }),
+    });
+  }
+
+  getScoreboard() {
+    return this.request<any[]>('/arena/scoreboard');
+  }
+
+  // ─── Observability & Audit ───
+  getAuditLogs(action?: string) {
+    const qs = action ? `?action=${encodeURIComponent(action)}` : '';
+    return this.request<any[]>(`/academic/audit-logs${qs}`);
+  }
+
+  getExamStrikes(examId?: string) {
+    const qs = examId ? `?exam_id=${encodeURIComponent(examId)}` : '';
+    return this.request<any[]>(`/academic/audit-logs/exam-strikes${qs}`);
+  }
 }
 
 export const api = new ApiClient();

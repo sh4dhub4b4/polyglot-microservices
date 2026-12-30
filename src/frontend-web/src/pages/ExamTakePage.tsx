@@ -12,12 +12,43 @@ export const ExamTakePage: React.FC = () => {
   const [languages, setLanguages] = useState<Record<string, string>>({});
   const [submitting, setSubmitting] = useState<string | null>(null);
   const [timeLeft, setTimeLeft] = useState<string>('');
+  const [strikes, setStrikes] = useState<number>(0);
+  const [showStrikeAlert, setShowStrikeAlert] = useState<string | null>(null);
   const timerRef = useRef<ReturnType<typeof setInterval> | null>(null);
 
   useEffect(() => {
     loadSession();
     return () => { if (timerRef.current) clearInterval(timerRef.current); };
   }, [examId]);
+
+  // Anti-Cheat Proctored Flow: Tab-switch & Window blur detection
+  useEffect(() => {
+    const handleVisibilityChange = () => {
+      if (document.hidden) {
+        setStrikes(prev => {
+          const next = prev + 1;
+          setShowStrikeAlert(`Proctor Alert: Tab switch detected! Strike ${next} of 3.`);
+          return next;
+        });
+      }
+    };
+
+    const handleBlur = () => {
+      setStrikes(prev => {
+        const next = prev + 1;
+        setShowStrikeAlert(`Proctor Alert: Window focus lost! Strike ${next} of 3.`);
+        return next;
+      });
+    };
+
+    window.addEventListener('visibilitychange', handleVisibilityChange);
+    window.addEventListener('blur', handleBlur);
+
+    return () => {
+      window.removeEventListener('visibilitychange', handleVisibilityChange);
+      window.removeEventListener('blur', handleBlur);
+    };
+  }, []);
 
   useEffect(() => {
     if (session?.end_time) {
@@ -96,9 +127,20 @@ export const ExamTakePage: React.FC = () => {
       <header className="flex items-center justify-between px-6 py-3 bg-[#1e1e1e] border-b border-gray-800">
         <div className="flex items-center gap-4">
           <button onClick={handleFinish} className="text-gray-400 hover:text-white text-sm">← Exit</button>
-          <h1 className="text-xl font-bold text-[#aa3bff]">Exam</h1>
+          <h1 className="text-xl font-bold text-[#1e40af]">Exam</h1>
         </div>
         <div className="flex items-center gap-4">
+          {/* Proctoring status badge */}
+          <div className="flex items-center gap-2 px-2.5 py-1 rounded bg-[#121212] border border-gray-700 text-xs font-mono">
+            <span className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse"></span>
+            <span className="text-gray-300">PROCTOR ACTIVE</span>
+            {strikes > 0 && (
+              <span className={`px-1.5 py-0.2 rounded font-bold ${strikes >= 3 ? 'bg-red-900 text-red-300' : 'bg-amber-900 text-amber-300'}`}>
+                {strikes}/3 STRIKES
+              </span>
+            )}
+          </div>
+
           {timeLeft && (
             <span className={`text-sm font-mono ${timeLeft === '00:00:00' ? 'text-red-400' : 'text-gray-400'}`}>
               {timeLeft}
@@ -111,13 +153,29 @@ export const ExamTakePage: React.FC = () => {
         </div>
       </header>
 
+      {/* Proctor Strike Alert Banner */}
+      {showStrikeAlert && (
+        <div className="bg-red-950/80 border-b border-red-700 px-6 py-2.5 text-xs text-red-200 flex items-center justify-between animate-bounce">
+          <div className="flex items-center gap-2">
+            <span className="font-bold">⚠️ ANTI-CHEAT WARNING:</span>
+            <span>{showStrikeAlert} Switching tabs or leaving the proctored window is recorded on your exam audit log.</span>
+          </div>
+          <button
+            onClick={() => setShowStrikeAlert(null)}
+            className="text-red-400 hover:text-white font-bold ml-4"
+          >
+            Acknowledge ✕
+          </button>
+        </div>
+      )}
+
       <div className="flex flex-1 overflow-hidden">
         <div className="w-56 bg-[#1e1e1e] border-r border-gray-800 p-3 overflow-y-auto">
           <div className="text-xs text-gray-500 mb-2 uppercase tracking-wide">Questions</div>
           {questions.map((q: any, i: number) => (
             <button key={q.id} onClick={() => setActiveQ(i)}
               className={`w-full text-left px-3 py-2 rounded text-sm mb-1 transition-colors ${
-                activeQ === i ? 'bg-[#aa3bff] text-white' : 'hover:bg-[#252525] text-gray-400'
+                activeQ === i ? 'bg-[#1e40af] text-white' : 'hover:bg-[#252525] text-gray-400'
               }`}>
               <span className="font-medium">{i + 1}.</span> {q.title.slice(0, 20)}
               {q.submission && (
@@ -169,7 +227,7 @@ export const ExamTakePage: React.FC = () => {
               </div>
               <div className="px-6 py-3 bg-[#1a1a1a] border-t border-gray-800 flex justify-end">
                 <button onClick={() => handleSubmit(current.id)} disabled={submitting === current.id}
-                  className="bg-[#aa3bff] hover:bg-[#912ee6] px-4 py-1.5 rounded text-sm font-semibold transition-colors disabled:opacity-50">
+                  className="bg-[#1e40af] hover:bg-[#1d4ed8] px-4 py-1.5 rounded text-sm font-semibold transition-colors disabled:opacity-50">
                   {submitting === current.id ? 'Submitting...' : 'Submit'}
                 </button>
               </div>

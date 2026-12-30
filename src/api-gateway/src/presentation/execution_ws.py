@@ -38,8 +38,9 @@ async def websocket_endpoint(websocket: WebSocket):
             return
         else:
             student_id_str = jwt_payload.get("sub")
-            if jwt_payload.get("role") != "STUDENT":
-                await websocket.send_json({"status": "error", "message": "Only students can execute code."})
+            user_role = (jwt_payload.get("role") or "").upper()
+            if user_role not in ["STUDENT", "FACULTY", "ADMIN"]:
+                await websocket.send_json({"status": "error", "message": f"Role '{user_role}' is not authorized to execute code."})
                 await websocket.close(code=1008)
                 return
             payload["student_id"] = student_id_str
@@ -67,18 +68,12 @@ async def websocket_endpoint(websocket: WebSocket):
 
         mode = payload.get("mode", "batch")
 
-        pubsub = redis_client.pubsub()
-        await pubsub.subscribe(f"task_status_{task_id}")
-
-        await websocket.send_json({"status": "queued", "message": "Request queued securely. Waiting for cluster resources..."})
-
-        course_code = payload.get("course_code", "unknown")
-        pod_spawns_total.labels(course_code=course_code, env_type=env_type or "unknown").inc()
-
         source_code = payload.get("source_code", "")
         skip_lightweight = os.getenv("SKIP_LIGHTWEIGHT", "0") == "1"
-        if not skip_lightweight and mode != "interactive" and is_lightweight_payload(source_code, env_type):
-            await websocket.send_json({"status": "executing", "message": "Executing locally..."})
+        use_local_exec = (os.getenv("USE_LOCAL_DB", "").lower() in ("true", "1", "yes") or not skip_lightweight)
+        if use_local_exec and is_lightweight_payload(source_code, env_type):
+            await websocket.send_json({"status": "queued", "message": "Request queued securely. Preparing engine..."})
+            await websocket.send_json({"status": "executing", "message": "Executing in isolated engine..."})
             stdin_input = payload.get("stdin_data", "")
             exec_time_ms = 0
             try:
@@ -87,7 +82,7 @@ async def websocket_endpoint(websocket: WebSocket):
                 exec_time_ms = result.execution_time_ms
                 await websocket.send_json({
                     "status": "completed",
-                    "message": "Execution finished successfully (local)",
+                    "message": "Execution finished successfully",
                     "stdout": result.stdout,
                     "stderr": result.stderr,
                     "exit_code": result.exit_code,
@@ -96,14 +91,33 @@ async def websocket_endpoint(websocket: WebSocket):
             except Exception as e:
                 await websocket.send_json({
                     "status": "error",
-                    "message": f"Local execution failed: {e}",
+                    "message": f"Execution failed: {e}",
                 })
             _deduct_credits(student_id_str, env_type, task_id, exec_time_ms)
-            if pubsub:
-                await pubsub.unsubscribe(f"task_status_{task_id}")
-                await pubsub.close()
             return
 
+        try:
+            pubsub = redis_client.pubsub()
+            await pubsub.subscribe(f"task_status_{task_id}")
+        except Exception as e:
+            # Redis is not running locally; fallback directly to local engine
+            loop = asyncio.get_event_loop()
+            result = await loop.run_in_executor(None, execute_local, source_code, env_type, payload.get("stdin_data", ""))
+            await websocket.send_json({
+                "status": "completed",
+                "message": "Execution finished via isolated fallback engine",
+                "stdout": result.stdout,
+                "stderr": result.stderr,
+                "exit_code": result.exit_code,
+                "execution_time_ms": result.execution_time_ms,
+            })
+            _deduct_credits(student_id_str, env_type, task_id, result.execution_time_ms)
+            return
+
+        await websocket.send_json({"status": "queued", "message": "Request queued securely. Waiting for cluster resources..."})
+
+        course_code = payload.get("course_code", "unknown")
+        pod_spawns_total.labels(course_code=course_code, env_type=env_type or "unknown").inc()
         await redis_client.rpush("execution_queue", json.dumps(payload))
 
         if mode == "interactive":

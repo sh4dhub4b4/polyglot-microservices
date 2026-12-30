@@ -1,0 +1,83 @@
+--- a/src/api-gateway/src/presentation/academic_router.py
++++ b/src/api-gateway/src/presentation/academic_router.py
+@@ -841,20 +841,41 @@
+ def teacher_create_module(course_id: str, body: dict, faculty: dict = Depends(require_faculty)):
+-    offering = get_client().table("course_offerings").select("*").eq("id", course_id).eq("faculty_id", faculty["id"]).limit(1).execute()
++    client = get_client()
++    offering = client.table("course_offerings").select("*").eq("id", course_id).eq("faculty_id", faculty["id"]).limit(1).execute()
+     if not offering.data:
+         raise HTTPException(status_code=404, detail="Course not found or not yours.")
++
++    parent_id = body.get("parent_id")
++    if parent_id:
++        parent_res = client.table("course_modules").select("*").eq("id", parent_id).limit(1).execute()
++        if not parent_res.data:
++            raise HTTPException(
++                status_code=status.HTTP_400_BAD_REQUEST,
++                detail=f"Parent module '{parent_id}' does not exist."
++            )
++        parent_mod = parent_res.data[0]
++        if str(parent_mod.get("course_offering_id")).lower() != str(course_id).lower():
++            raise HTTPException(
++                status_code=status.HTTP_400_BAD_REQUEST,
++                detail=f"Parent module '{parent_id}' belongs to a different course offering."
++            )
++
+     module = {
+         "id": str(uuid7()),
+         "course_offering_id": course_id,
+-        "parent_id": body.get("parent_id"),
++        "parent_id": parent_id or None,
+         "title": body["title"],
+         "description": body.get("description", ""),
+         "content_type": body.get("content_type", "lesson"),
+         "sort_order": body.get("sort_order", 0),
+         "content": json.dumps(body.get("content", {})),
+     }
+-    result = get_client().table("course_modules").insert(module).execute()
++    result = client.table("course_modules").insert(module).execute()
+     r = result.data[0]
+     return {"id": str(r["id"]), "title": r["title"], "status": "created"}
+ 
+ @router.patch("/teacher/courses/{course_id}/modules/{module_id}", summary="[Faculty] Update module")
+ def teacher_update_module(course_id: str, module_id: str, body: dict, faculty: dict = Depends(require_faculty)):
+-    offering = get_client().table("course_offerings").select("*").eq("id", course_id).eq("faculty_id", faculty["id"]).limit(1).execute()
++    client = get_client()
++    offering = client.table("course_offerings").select("*").eq("id", course_id).eq("faculty_id", faculty["id"]).limit(1).execute()
+     if not offering.data:
+         raise HTTPException(status_code=404, detail="Course not found or not yours.")
++
++    mod_res = client.table("course_modules").select("*").eq("id", module_id).limit(1).execute()
++    if not mod_res.data:
++        raise HTTPException(status_code=404, detail=f"Module '{module_id}' not found.")
++
++    if "parent_id" in body and body["parent_id"]:
++        new_parent_id = body["parent_id"]
++        if str(new_parent_id).lower() == str(module_id).lower():
++            raise HTTPException(
++                status_code=status.HTTP_400_BAD_REQUEST,
++                detail="A module cannot be its own parent."
++            )
++        parent_res = client.table("course_modules").select("*").eq("id", new_parent_id).limit(1).execute()
++        if not parent_res.data:
++            raise HTTPException(
++                status_code=status.HTTP_400_BAD_REQUEST,
++                detail=f"Parent module '{new_parent_id}' does not exist."
++            )
++        parent_mod = parent_res.data[0]
++        if str(parent_mod.get("course_offering_id")).lower() != str(course_id).lower():
++            raise HTTPException(
++                status_code=status.HTTP_400_BAD_REQUEST,
++                detail=f"Parent module '{new_parent_id}' belongs to a different course offering."
++            )
++
+     updates = {}
+     for k in ("title", "description", "content_type", "sort_order", "parent_id"):
+         if k in body:
+             updates[k] = body[k]
+     if "content" in body:
+         updates["content"] = json.dumps(body["content"])
+     updates["updated_at"] = datetime.utcnow().isoformat()
+-    get_client().table("course_modules").update(updates).eq("id", module_id).execute()
++    client.table("course_modules").update(updates).eq("id", module_id).execute()
+     return {"status": "updated", "id": module_id}

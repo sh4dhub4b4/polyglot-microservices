@@ -10,8 +10,8 @@ def is_lightweight_payload(source_code: str, env_type: str) -> bool:
         
     env_lower = env_type.lower()
     
-    # 1. We only support certain languages for WASM offloading right now
-    if env_lower not in ["cpp-basic", "c-basic", "rust-sys"]:
+    # 1. We support lightweight offloading across our 6 core platform engines
+    if env_lower not in ["cpp-basic", "c-basic", "rust-sys", "python", "python-ds", "python-wasm", "node-js", "nodejs", "go-sys", "go"]:
         return False
 
     # 2. Check for heavy imports or system calls

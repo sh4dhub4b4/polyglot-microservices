@@ -10,6 +10,8 @@ from presentation.metrics_router import router as metrics_router
 from presentation.academic_router import router as academic_router
 from presentation.exam_router import router as exam_router
 from presentation.auth_router import router as auth_router
+from presentation.arena_router import router as arena_router
+from presentation.audit_router import router as audit_router
 
 DIST_DIR = os.path.normpath(os.path.join(os.path.dirname(__file__), "..", "..", "frontend-web", "dist"))
 
@@ -46,6 +48,7 @@ Multi-tenant SaaS platform with JWT authentication, role-based access control, a
         {"name": "Academic", "description": "Teacher & student endpoints: courses, assignments, submissions, grading, billing"},
         {"name": "Enrollments", "description": "Student course enrollment management"},
         {"name": "Teacher Dashboard", "description": "Custom sandbox environment creation for faculty"},
+        {"name": "Arena", "description": "CTF challenges, target container deployments, flag submissions, and live scoreboard"},
         {"name": "Observability", "description": "Prometheus metrics endpoint"},
         {"name": "Health", "description": "Service health checks and status"},
     ],
@@ -68,6 +71,8 @@ app.include_router(metrics_router)
 app.include_router(academic_router)
 app.include_router(exam_router)
 app.include_router(auth_router)
+app.include_router(arena_router)
+app.include_router(audit_router)
 
 @app.get("/api/health", summary="Health check", tags=["Health"])
 def api_health():

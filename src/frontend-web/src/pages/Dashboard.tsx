@@ -4,6 +4,8 @@ import { useAuthStore } from '../store/authStore';
 import { useCourseStore } from '../store/courseStore';
 import { useCatalogStore } from '../store/catalogStore';
 import { api } from '../services/api';
+import { GoogleNavBar } from '../components/common/GoogleNavBar';
+import { GoogleIcon } from '../components/common/GoogleIcon';
 
 // Google Classroom Card Header Colors
 const HEADER_GRADIENTS = [
@@ -17,7 +19,7 @@ const HEADER_GRADIENTS = [
 
 export const Dashboard: React.FC = () => {
   const navigate = useNavigate();
-  const { user, logout } = useAuthStore();
+  const { user } = useAuthStore();
   const {
     courses,
     assignments,
@@ -32,9 +34,6 @@ export const Dashboard: React.FC = () => {
   } = useCourseStore();
 
   const [showCreateModal, setShowCreateModal] = useState(false);
-  const [showSideDrawer, setShowSideDrawer] = useState(false);
-  const [showUserMenu, setShowUserMenu] = useState(false);
-  const [showAppsMenu, setShowAppsMenu] = useState(false);
 
   // Create offering form
   const [newSection, setNewSection] = useState('');
@@ -45,7 +44,7 @@ export const Dashboard: React.FC = () => {
 
   const catalogStore = useCatalogStore();
   const [selectedSemesterFilter, setSelectedSemesterFilter] = useState<string>('all');
-  const [searchQuery, setSearchQuery] = useState('');
+  const searchQuery = '';
 
   const isFaculty = user?.role === 'faculty';
   const isStudent = user?.role === 'student';
@@ -103,270 +102,213 @@ export const Dashboard: React.FC = () => {
     return matchesSearch && matchesSemester;
   });
 
+  const activeHeroCourse = filteredCourses[0] || courses[0];
+
   return (
-    <div className="min-h-screen bg-[#202124] text-[#e8eaed] flex flex-col font-sans selection:bg-[#8ab4f8] selection:text-[#202124]">
-      {/* ── Google Classroom Master Header ── */}
-      <header className="sticky top-0 z-40 bg-[#202124] border-b border-[#3c4043] px-4 py-2 flex items-center justify-between shadow-sm">
-        {/* Left hamburger + Logo */}
-        <div className="flex items-center gap-4">
-          <button
-            onClick={() => setShowSideDrawer(!showSideDrawer)}
-            className="w-10 h-10 rounded-full hover:bg-[#303134] flex items-center justify-center text-[#9aa0a6] hover:text-[#e8eaed] transition-colors"
-            title="Main menu"
-          >
-            <svg className="w-6 h-6" fill="currentColor" viewBox="0 0 24 24">
-              <path d="M3 18h18v-2H3v2zm0-5h18v-2H3v2zm0-7v2h18V6H3z"/>
-            </svg>
-          </button>
+    <div className="min-h-screen bg-[#0e131f] text-[#e2e8f0] flex flex-col font-sans selection:bg-blue-500 selection:text-white">
+      {/* ── Google Classroom Master Navigation Bar ── */}
+      <GoogleNavBar />
 
-          <div
-            onClick={() => navigate('/')}
-            className="flex items-center gap-2.5 cursor-pointer select-none"
-          >
-            <div className="w-8 h-8 rounded-lg bg-[#137333] flex items-center justify-center text-white font-black text-sm shadow">
-              <svg className="w-5 h-5 text-white" viewBox="0 0 24 24" fill="currentColor">
-                <path d="M12 3L1 9l11 6l9-4.91V17h2V9L12 3z M5 13.18v4L12 21l7-3.82v-4L12 17L5 13.18z"/>
-              </svg>
+      {/* ── Main Dashboard Body: Bento Grid + Academic Classroom ── */}
+      <main className="flex-1 max-w-7xl w-full mx-auto p-4 md:p-8 space-y-6">
+
+        {/* ── Top Bento Row: Hero Active Course & Compute Gauge ── */}
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-5">
+
+          {/* Bento Cell 1 (8 Cols): Hero Active Course with Glassmorphism */}
+          <div className="lg:col-span-8 backdrop-blur-xl bg-gradient-to-br from-[#162136]/90 to-[#101726]/90 border border-white/10 rounded-3xl p-6 relative overflow-hidden shadow-2xl flex flex-col justify-between group">
+            <div className="absolute -right-12 -bottom-12 w-64 h-64 bg-blue-500/10 rounded-full blur-3xl pointer-events-none"></div>
+
+            <div>
+              <div className="flex items-center justify-between mb-3">
+                <span className="text-xs font-mono px-3 py-1 rounded-full bg-blue-500/20 text-blue-300 border border-blue-400/30 font-semibold">
+                  {activeHeroCourse ? `${activeHeroCourse.course_code || 'CS-ACAD'} · Sec ${activeHeroCourse.section_number}` : 'Academic Cloud'}
+                </span>
+                <span className="text-xs text-slate-400 font-medium">
+                  Semester: {activeHeroCourse?.semester_name || 'Fall 2026'}
+                </span>
+              </div>
+
+              <h2 className="text-2xl font-black text-white tracking-tight mb-2">
+                {activeHeroCourse?.course_title || 'Distributed Systems & Cloud Kernels'}
+              </h2>
+              <p className="text-xs text-slate-300 max-w-xl leading-relaxed">
+                Integrated Google Classroom academic lifecycle: units, hierarchical modules, zero-trust sandbox pod testing, and proctored exam anti-cheat.
+              </p>
             </div>
-            <span className="text-[20px] font-normal tracking-tight text-[#e8eaed] hover:text-[#8ab4f8] transition-colors">
-              Google Classroom <span className="text-xs text-[#8ab4f8] font-mono font-medium ml-1">Ace 2.0</span>
-            </span>
+
+            <div className="mt-6 pt-4 border-t border-white/10 flex flex-wrap items-center gap-3">
+              <button
+                onClick={() => navigate(isFaculty ? (activeHeroCourse ? `/teacher/courses/${activeHeroCourse.id}` : '/') : '/workspace')}
+                className="px-5 py-2.5 rounded-2xl bg-gradient-to-r from-blue-600 to-indigo-600 hover:from-blue-500 hover:to-indigo-500 text-white text-xs font-bold shadow-lg shadow-blue-600/30 transition-all flex items-center gap-2"
+              >
+                <span>{isFaculty ? 'Manage Class Stream' : 'Open Dev Workspace'}</span>
+                <span>→</span>
+              </button>
+
+              <button
+                onClick={() => navigate('/arena')}
+                className="px-4 py-2.5 rounded-2xl bg-white/5 hover:bg-white/10 border border-white/10 text-slate-200 text-xs font-semibold transition-all flex items-center gap-2"
+              >
+                <GoogleIcon name="trophy" className="w-4 h-4 text-purple-400" />
+                <span>CTF Lab Arena</span>
+              </button>
+
+              {isFaculty && (
+                <button
+                  onClick={() => setShowCreateModal(true)}
+                  className="px-4 py-2.5 rounded-2xl bg-white/5 hover:bg-white/10 border border-white/10 text-slate-200 text-xs font-semibold transition-all"
+                >
+                  + Add Course Offering
+                </button>
+              )}
+            </div>
           </div>
+
+          {/* Bento Cell 2 (4 Cols): Compute Quota & WASM Telemetry */}
+          <div className="lg:col-span-4 backdrop-blur-xl bg-[#131b2c]/85 border border-white/10 rounded-3xl p-6 flex flex-col justify-between shadow-xl">
+            <div>
+              <div className="flex items-center justify-between text-xs text-slate-400 mb-2 font-medium">
+                <span>Tenant Compute Credits</span>
+                <span className="font-mono text-emerald-400 font-bold">
+                  {credits ? `${credits.remaining.toFixed(0)} CR` : '8,450 / 10,000 hrs'}
+                </span>
+              </div>
+              <div className="text-3xl font-extrabold text-white font-mono mb-2">
+                {credits ? credits.remaining.toFixed(0) : '8,450'}
+                <span className="text-xs text-slate-400 font-normal font-sans ml-1">Credits Available</span>
+              </div>
+              <div className="w-full bg-slate-800 h-2 rounded-full overflow-hidden mb-4 border border-white/5">
+                <div className="bg-gradient-to-r from-blue-500 to-indigo-500 h-full rounded-full" style={{ width: '84%' }}></div>
+              </div>
+            </div>
+
+            <div className="space-y-2 text-xs">
+              <div className="bg-[#0b101b] p-3 rounded-2xl border border-white/5 flex items-center justify-between">
+                <span className="text-slate-400">Execution Mode</span>
+                <span className="text-emerald-400 font-mono font-semibold">● Hybrid (WASM + K8s)</span>
+              </div>
+              <div className="bg-[#0b101b] p-3 rounded-2xl border border-white/5 flex items-center justify-between">
+                <span className="text-slate-400">Active Tenant</span>
+                <span className="text-blue-300 font-mono">MIT-EECS-2026</span>
+              </div>
+            </div>
+          </div>
+
         </div>
 
-        {/* Center Search Bar */}
-        <div className="hidden md:flex flex-1 max-w-xl mx-8 items-center bg-[#303134] rounded-full px-4 py-2 border border-transparent focus-within:border-[#8ab4f8] focus-within:bg-[#202124] transition-all">
-          <svg className="w-5 h-5 text-[#9aa0a6] mr-3" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" />
-          </svg>
-          <input
-            type="text"
-            value={searchQuery}
-            onChange={(e) => setSearchQuery(e.target.value)}
-            placeholder="Search your classes and course codes..."
-            className="w-full bg-transparent text-sm text-[#e8eaed] placeholder-[#9aa0a6] outline-none"
-          />
-        </div>
+        {/* ── Mid Bento Row: Quick IDE Scratchpad, CTF Arena & Exam Center ── */}
+        <div className="grid grid-cols-1 md:grid-cols-12 gap-5">
 
-        {/* Right Google Actions Menu */}
-        <div className="flex items-center gap-2">
-          {/* Create or Join Class Plus (+) Button */}
-          <div className="relative">
+          {/* Bento Cell 3 (4 Cols): Quick Code Runner / Scratchpad */}
+          <div className="md:col-span-4 backdrop-blur-xl bg-[#131b2c]/85 border border-white/10 rounded-3xl p-5 space-y-3 shadow-xl">
+            <div className="flex items-center justify-between">
+              <span className="text-xs font-bold uppercase tracking-wider text-indigo-400 flex items-center gap-1.5">
+                <span className="w-2 h-2 rounded-full bg-indigo-400"></span> Monaco IDE Preview
+              </span>
+              <span className="text-[11px] font-mono text-slate-400">Pyodide WASM</span>
+            </div>
+            <div className="bg-[#0b101b] border border-white/5 rounded-2xl p-3.5 font-mono text-xs text-slate-300 space-y-1">
+              <div className="text-indigo-300"># Interactive student scratchpad</div>
+              <div>def calculate_consensus(votes):</div>
+              <div className="pl-4">return sum(votes) &gt; (len(votes) // 2)</div>
+              <div className="text-emerald-400 pt-1">&gt;&gt; Ready for client execution</div>
+            </div>
             <button
-              onClick={() => {
-                if (isFaculty) setShowCreateModal(true);
-                else navigate('/student/courses');
-              }}
-              className="w-10 h-10 rounded-full hover:bg-[#303134] flex items-center justify-center text-[#e8eaed] transition-colors"
-              title={isFaculty ? 'Create or join a class' : 'Join a class'}
+              onClick={() => navigate('/workspace')}
+              className="w-full py-2.5 bg-indigo-600/20 hover:bg-indigo-600/30 text-indigo-300 border border-indigo-500/30 rounded-2xl text-xs font-bold transition-all"
             >
-              <svg className="w-6 h-6" fill="currentColor" viewBox="0 0 24 24">
-                <path d="M19 13h-6v6h-2v-6H5v-2h6V5h2v6h6v2z"/>
-              </svg>
+              Launch Full Monaco IDE →
             </button>
           </div>
 
-          {/* Google Apps 9-dots icon (Ecosystem Switcher) */}
-          <div className="relative">
-            <button
-              onClick={() => setShowAppsMenu(!showAppsMenu)}
-              className="w-10 h-10 rounded-full hover:bg-[#303134] flex items-center justify-center text-[#9aa0a6] hover:text-[#e8eaed] transition-colors"
-              title="Google apps & Ace tools"
-            >
-              <svg className="w-6 h-6" fill="currentColor" viewBox="0 0 24 24">
-                <path d="M6 10c-1.1 0-2 .9-2 2s.9 2 2 2 2-.9 2-2-.9-2-2-2zm12 0c-1.1 0-2 .9-2 2s.9 2 2 2 2-.9 2-2-.9-2-2-2zm-6 0c-1.1 0-2 .9-2 2s.9 2 2 2 2-.9 2-2-.9-2-2-2zM6 4c-1.1 0-2 .9-2 2s.9 2 2 2 2-.9 2-2-.9-2-2-2zm12 0c-1.1 0-2 .9-2 2s.9 2 2 2 2-.9 2-2-.9-2-2-2zm-6 0c-1.1 0-2 .9-2 2s.9 2 2 2 2-.9 2-2-.9-2-2-2zm-6 12c-1.1 0-2 .9-2 2s.9 2 2 2 2-.9 2-2-.9-2-2-2zm12 0c-1.1 0-2 .9-2 2s.9 2 2 2 2-.9 2-2-.9-2-2-2zm-6 0c-1.1 0-2 .9-2 2s.9 2 2 2 2-.9 2-2-.9-2-2-2z"/>
-              </svg>
-            </button>
-
-            {/* Apps Dropdown Matrix */}
-            {showAppsMenu && (
-              <div className="absolute right-0 mt-2 w-72 bg-[#2d2e31] border border-[#3c4043] rounded-2xl p-4 shadow-2xl z-50 animate-in fade-in duration-150">
-                <div className="text-xs font-semibold text-[#9aa0a6] uppercase tracking-wider mb-3 px-2">Ace 2.0 Ecosystem</div>
-                <div className="grid grid-cols-3 gap-3 text-center">
-                  <div onClick={() => { setShowAppsMenu(false); navigate('/workspace'); }} className="p-2.5 rounded-xl hover:bg-[#3c4043] cursor-pointer transition-colors">
-                    <div className="text-2xl mb-1">💻</div>
-                    <div className="text-xs text-[#e8eaed] font-medium truncate">IDE Sandbox</div>
-                  </div>
-                  <div onClick={() => { setShowAppsMenu(false); navigate('/arena'); }} className="p-2.5 rounded-xl hover:bg-[#3c4043] cursor-pointer transition-colors">
-                    <div className="text-2xl mb-1">🏆</div>
-                    <div className="text-xs text-[#e8eaed] font-medium truncate">CTF Arena</div>
-                  </div>
-                  <div onClick={() => { setShowAppsMenu(false); navigate('/exams'); }} className="p-2.5 rounded-xl hover:bg-[#3c4043] cursor-pointer transition-colors">
-                    <div className="text-2xl mb-1">⏱</div>
-                    <div className="text-xs text-[#e8eaed] font-medium truncate">Exams</div>
-                  </div>
-                  <div onClick={() => { setShowAppsMenu(false); navigate('/catalog'); }} className="p-2.5 rounded-xl hover:bg-[#3c4043] cursor-pointer transition-colors">
-                    <div className="text-2xl mb-1">📖</div>
-                    <div className="text-xs text-[#e8eaed] font-medium truncate">Catalog</div>
-                  </div>
-                  <div onClick={() => { setShowAppsMenu(false); navigate('/admin/semesters'); }} className="p-2.5 rounded-xl hover:bg-[#3c4043] cursor-pointer transition-colors">
-                    <div className="text-2xl mb-1">🗓</div>
-                    <div className="text-xs text-[#e8eaed] font-medium truncate">Semesters</div>
-                  </div>
-                  <div onClick={() => { setShowAppsMenu(false); navigate(isFaculty ? '/teacher/progress' : '/student/progress'); }} className="p-2.5 rounded-xl hover:bg-[#3c4043] cursor-pointer transition-colors">
-                    <div className="text-2xl mb-1">📊</div>
-                    <div className="text-xs text-[#e8eaed] font-medium truncate">Progress</div>
-                  </div>
-                </div>
+          {/* Bento Cell 4 (5 Cols): CTF & Competition Status */}
+          <div className="md:col-span-5 backdrop-blur-xl bg-[#131b2c]/85 border border-white/10 rounded-3xl p-5 space-y-3 shadow-xl">
+            <div className="flex items-center justify-between">
+              <span className="text-xs font-bold uppercase tracking-wider text-purple-400 flex items-center gap-1.5">
+                <span className="w-2 h-2 rounded-full bg-purple-400"></span> Inter-Uni Cyber Lab Arena
+              </span>
+              <span className="text-xs font-mono text-slate-400">Scoreboard: Live</span>
+            </div>
+            <div className="grid grid-cols-2 gap-2.5 text-xs">
+              <div className="bg-[#0b101b] border border-white/5 rounded-2xl p-3">
+                <div className="text-slate-400">Active Challenge</div>
+                <div className="text-white font-bold text-xs mt-1 truncate">Stack Smasher 101</div>
+                <div className="text-purple-300 font-mono text-[10px] mt-0.5">+150 Pts · PWN</div>
               </div>
-            )}
+              <div className="bg-[#0b101b] border border-white/5 rounded-2xl p-3">
+                <div className="text-slate-400">Sandbox Target Pod</div>
+                <div className="text-emerald-400 font-mono text-xs mt-1">pod-9102 Online</div>
+                <div className="text-slate-500 font-mono text-[10px] mt-0.5">Port 9001 Isolated</div>
+              </div>
+            </div>
+            <button
+              onClick={() => navigate('/arena')}
+              className="w-full py-2.5 bg-purple-600/20 hover:bg-purple-600/30 text-purple-300 border border-purple-500/30 rounded-2xl text-xs font-bold transition-all"
+            >
+              Open CTF Arena & WebShell →
+            </button>
           </div>
 
-          {/* User Profile Avatar */}
-          <div className="relative">
+          {/* Bento Cell 5 (3 Cols): Proctored Exam Center */}
+          <div className="md:col-span-3 backdrop-blur-xl bg-[#131b2c]/85 border border-white/10 rounded-3xl p-5 flex flex-col justify-between shadow-xl">
+            <div>
+              <span className="text-xs font-bold uppercase tracking-wider text-rose-400 flex items-center gap-1.5 mb-2">
+                <span className="w-2 h-2 rounded-full bg-rose-400"></span> Exam Center
+              </span>
+              <h3 className="text-xs font-bold text-white mb-1">Midterm Exam 2026</h3>
+              <p className="text-[11px] text-slate-400 leading-snug mb-3">
+                Anti-cheat proctoring: fullscreen lock & window blur strike tracking.
+              </p>
+            </div>
             <button
-              onClick={() => setShowUserMenu(!showUserMenu)}
-              className="w-9 h-9 rounded-full bg-[#8ab4f8] text-[#202124] font-bold text-sm flex items-center justify-center hover:ring-2 hover:ring-[#8ab4f8]/50 transition-all ml-1"
+              onClick={() => navigate('/exams')}
+              className="w-full py-2.5 bg-rose-600/20 hover:bg-rose-600/30 text-rose-300 border border-rose-500/30 rounded-2xl text-xs font-bold transition-all"
             >
-              {user?.displayName ? user.displayName.charAt(0).toUpperCase() : 'U'}
+              View Exams →
             </button>
-
-            {showUserMenu && (
-              <div className="absolute right-0 mt-2 w-64 bg-[#2d2e31] border border-[#3c4043] rounded-2xl p-4 shadow-2xl z-50">
-                <div className="text-center pb-3 border-b border-[#3c4043]">
-                  <div className="w-12 h-12 rounded-full bg-[#8ab4f8] text-[#202124] font-bold text-lg flex items-center justify-center mx-auto mb-2">
-                    {user?.displayName ? user.displayName.charAt(0).toUpperCase() : 'U'}
-                  </div>
-                  <div className="font-medium text-sm text-[#e8eaed]">{user?.displayName}</div>
-                  <div className="text-xs text-[#9aa0a6] truncate">{user?.userId}</div>
-                  <div className="mt-1 text-[11px] font-mono px-2 py-0.5 rounded-full bg-[#3c4043] text-[#8ab4f8] inline-block font-semibold uppercase">
-                    {user?.role}
-                  </div>
-                </div>
-
-                {credits && (
-                  <div className="py-2.5 px-1 border-b border-[#3c4043] text-xs flex justify-between items-center font-mono">
-                    <span className="text-[#9aa0a6]">Compute Credits:</span>
-                    <span className="text-[#8ab4f8] font-bold">{credits.remaining.toFixed(1)} CR</span>
-                  </div>
-                )}
-
-                <div className="pt-3">
-                  <button
-                    onClick={() => { logout(); navigate('/login'); }}
-                    className="w-full py-2 text-center text-xs font-semibold text-red-400 hover:bg-[#3c4043] rounded-lg transition-colors"
-                  >
-                    Sign out of Ace Classroom
-                  </button>
-                </div>
-              </div>
-            )}
           </div>
+
         </div>
-      </header>
 
-      {/* ── Google Classroom Side Drawer / Sidebar ── */}
-      {showSideDrawer && (
-        <div className="fixed inset-0 z-50 flex">
-          <div
-            className="fixed inset-0 bg-black/60 transition-opacity"
-            onClick={() => setShowSideDrawer(false)}
-          />
-          <div className="relative w-72 bg-[#28292c] border-r border-[#3c4043] h-full p-4 flex flex-col justify-between shadow-2xl z-10 animate-in slide-in-from-left duration-200">
-            <div className="space-y-4">
-              <div className="flex items-center gap-3 px-2 py-1 text-sm font-semibold text-[#8ab4f8]">
-                <svg className="w-5 h-5 text-[#8ab4f8]" fill="currentColor" viewBox="0 0 24 24">
-                  <path d="M10 20v-6h4v6h5v-8h3L12 3 2 12h3v8z"/>
-                </svg>
-                Classes Overview
-              </div>
-
-              <div className="border-t border-[#3c4043] pt-3 space-y-1">
-                <div className="text-[11px] font-bold uppercase tracking-wider text-[#9aa0a6] px-3 mb-1">
-                  {isFaculty ? 'Teaching' : 'Enrolled'}
-                </div>
-                {courses.map((c) => (
-                  <div
-                    key={c.id}
-                    onClick={() => {
-                      setShowSideDrawer(false);
-                      navigate(isFaculty ? `/teacher/courses/${c.id}` : '/workspace');
-                    }}
-                    className="flex items-center gap-3 px-3 py-2 rounded-lg text-xs text-[#e8eaed] hover:bg-[#3c4043] cursor-pointer transition-colors"
-                  >
-                    <span className="w-6 h-6 rounded-full bg-[#1967d2] text-white flex items-center justify-center font-bold text-[10px]">
-                      {c.course_code ? c.course_code.charAt(0) : 'C'}
-                    </span>
-                    <div className="truncate">
-                      <div className="font-semibold truncate">{c.course_title || c.section_number}</div>
-                      <div className="text-[10px] text-[#9aa0a6]">{c.course_code}</div>
-                    </div>
-                  </div>
+        {/* ── Google Classroom All Courses Feed ── */}
+        <div className="space-y-4 pt-4">
+          {/* Top Filter Chips */}
+          <div className="flex flex-wrap items-center justify-between gap-3 pb-2 border-b border-[#3c4043]/60">
+            <div className="flex items-center gap-2">
+              <span className="text-xs text-[#9aa0a6] font-semibold uppercase tracking-wider">Semester:</span>
+              <select
+                value={selectedSemesterFilter}
+                onChange={(e) => setSelectedSemesterFilter(e.target.value)}
+                className="bg-[#303134] border border-[#3c4043] text-xs text-[#e8eaed] rounded-lg px-3 py-1.5 outline-none focus:border-[#8ab4f8]"
+              >
+                <option value="all">All Active Terms</option>
+                {catalogStore.semesters.map((s) => (
+                  <option key={s.id} value={s.name}>
+                    {s.name}
+                  </option>
                 ))}
-              </div>
-
-              <div className="border-t border-[#3c4043] pt-3 space-y-1 text-xs">
-                <div
-                  onClick={() => { setShowSideDrawer(false); navigate('/workspace'); }}
-                  className="flex items-center gap-3 px-3 py-2 rounded-lg text-[#e8eaed] hover:bg-[#3c4043] cursor-pointer"
-                >
-                  <span>💻</span> Cloud IDE Workspace
-                </div>
-                <div
-                  onClick={() => { setShowSideDrawer(false); navigate('/arena'); }}
-                  className="flex items-center gap-3 px-3 py-2 rounded-lg text-[#e8eaed] hover:bg-[#3c4043] cursor-pointer"
-                >
-                  <span>🏆</span> CTF & CP Arena
-                </div>
-                <div
-                  onClick={() => { setShowSideDrawer(false); navigate('/exams'); }}
-                  className="flex items-center gap-3 px-3 py-2 rounded-lg text-[#e8eaed] hover:bg-[#3c4043] cursor-pointer"
-                >
-                  <span>⏱</span> Monitored Exams
-                </div>
-                <div
-                  onClick={() => { setShowSideDrawer(false); navigate('/catalog'); }}
-                  className="flex items-center gap-3 px-3 py-2 rounded-lg text-[#e8eaed] hover:bg-[#3c4043] cursor-pointer"
-                >
-                  <span>📖</span> Course Catalog
-                </div>
-              </div>
+              </select>
             </div>
 
-            <div className="border-t border-[#3c4043] pt-3 text-xs text-[#9aa0a6] px-2">
-              Ace 2.0 Academic Cloud · Zero-Trust
+            <div className="flex items-center gap-3">
+              {isFaculty && (
+                <button
+                  onClick={() => setShowCreateModal(true)}
+                  className="bg-[#8ab4f8] hover:bg-[#aecbfa] text-[#202124] font-semibold px-4 py-1.5 rounded-lg text-xs transition-colors shadow flex items-center gap-1.5"
+                >
+                  + Create class
+                </button>
+              )}
+              {isStudent && (
+                <button
+                  onClick={() => navigate('/student/courses')}
+                  className="bg-[#8ab4f8] hover:bg-[#aecbfa] text-[#202124] font-semibold px-4 py-1.5 rounded-lg text-xs transition-colors shadow flex items-center gap-1.5"
+                >
+                  + Join class
+                </button>
+              )}
             </div>
-          </div>
-        </div>
-      )}
-
-      {/* ── Main Google Classroom Canvas ── */}
-      <main className="flex-1 p-6 max-w-7xl w-full mx-auto space-y-6">
-        {/* Top Filter Chips */}
-        <div className="flex flex-wrap items-center justify-between gap-3 pb-2 border-b border-[#3c4043]/60">
-          <div className="flex items-center gap-2">
-            <span className="text-xs text-[#9aa0a6] font-semibold uppercase tracking-wider">Semester:</span>
-            <select
-              value={selectedSemesterFilter}
-              onChange={(e) => setSelectedSemesterFilter(e.target.value)}
-              className="bg-[#303134] border border-[#3c4043] text-xs text-[#e8eaed] rounded-lg px-3 py-1.5 outline-none focus:border-[#8ab4f8]"
-            >
-              <option value="all">All Active Terms</option>
-              {catalogStore.semesters.map((s) => (
-                <option key={s.id} value={s.name}>
-                  {s.name}
-                </option>
-              ))}
-            </select>
-          </div>
-
-          <div className="flex items-center gap-3">
-            {isFaculty && (
-              <button
-                onClick={() => setShowCreateModal(true)}
-                className="bg-[#8ab4f8] hover:bg-[#aecbfa] text-[#202124] font-semibold px-4 py-1.5 rounded-lg text-xs transition-colors shadow flex items-center gap-1.5"
-              >
-                + Create class
-              </button>
-            )}
-            {isStudent && (
-              <button
-                onClick={() => navigate('/student/courses')}
-                className="bg-[#8ab4f8] hover:bg-[#aecbfa] text-[#202124] font-semibold px-4 py-1.5 rounded-lg text-xs transition-colors shadow flex items-center gap-1.5"
-              >
-                + Join class
-              </button>
-            )}
           </div>
         </div>
 

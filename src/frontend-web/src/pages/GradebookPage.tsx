@@ -13,6 +13,8 @@ interface StudentGrade {
   average_pct: number;
   latest_submission: string | null;
   submissions: {
+    id?: string;
+    submission_id?: string;
     assignment_title: string;
     marks_awarded: number | null;
     max_marks: number;
@@ -21,6 +23,7 @@ interface StudentGrade {
     execution_time_ms?: number;
     memory_usage_kb?: number;
     exit_code?: number;
+    feedback?: string;
   }[];
 }
 
@@ -46,7 +49,30 @@ export const GradebookPage: React.FC = () => {
   const [error, setError] = useState<string | null>(null);
   const [expandedStudent, setExpandedStudent] = useState<string | null>(null);
 
-  useEffect(() => {
+  // Manual Grade Override Modal State
+  const [overrideModal, setOverrideModal] = useState<{
+    isOpen: boolean;
+    studentId: string;
+    studentName: string;
+    submissionId: string;
+    assignmentTitle: string;
+    currentMarks: number;
+    maxMarks: number;
+    feedback: string;
+  }>({
+    isOpen: false,
+    studentId: '',
+    studentName: '',
+    submissionId: '',
+    assignmentTitle: '',
+    currentMarks: 0,
+    maxMarks: 100,
+    feedback: '',
+  });
+  const [overrideSaving, setOverrideSaving] = useState(false);
+  const [overrideStatus, setOverrideStatus] = useState<string | null>(null);
+
+  const fetchGradebookData = () => {
     if (!courseId) return;
     setLoading(true);
     Promise.all([
@@ -58,7 +84,83 @@ export const GradebookPage: React.FC = () => {
     }).catch((err: any) => {
       setError(err.message);
     }).finally(() => setLoading(false));
+  };
+
+  useEffect(() => {
+    fetchGradebookData();
   }, [courseId]);
+
+  const handleOpenOverride = (
+    student: StudentGrade,
+    sub: StudentGrade['submissions'][0]
+  ) => {
+    setOverrideModal({
+      isOpen: true,
+      studentId: student.student_id,
+      studentName: student.student_name,
+      submissionId: sub.id || sub.submission_id || '',
+      assignmentTitle: sub.assignment_title,
+      currentMarks: sub.marks_awarded ?? 0,
+      maxMarks: sub.max_marks || 100,
+      feedback: sub.feedback || '',
+    });
+    setOverrideStatus(null);
+  };
+
+  const handleSaveOverride = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!overrideModal.submissionId) {
+      setOverrideStatus('Submission ID is missing.');
+      return;
+    }
+
+    setOverrideSaving(true);
+    try {
+      await api.gradeSubmission(
+        overrideModal.submissionId,
+        Number(overrideModal.currentMarks),
+        overrideModal.feedback
+      );
+
+      // Optimistically update local gradebook state
+      setGradebook(prev => {
+        if (!prev) return prev;
+        const nextStudents = prev.students.map(s => {
+          if (s.student_id !== overrideModal.studentId) return s;
+          const nextSubs = s.submissions.map(sub => {
+            if ((sub.id || sub.submission_id) === overrideModal.submissionId) {
+              return {
+                ...sub,
+                marks_awarded: Number(overrideModal.currentMarks),
+                feedback: overrideModal.feedback,
+                status: 'graded',
+              };
+            }
+            return sub;
+          });
+          const totalAwarded = nextSubs.reduce((acc, curr) => acc + (curr.marks_awarded || 0), 0);
+          const avgPct = s.marks_possible > 0 ? Math.round((totalAwarded / s.marks_possible) * 100) : 0;
+          return {
+            ...s,
+            marks_awarded: totalAwarded,
+            average_pct: avgPct,
+            submissions: nextSubs,
+          };
+        });
+        return { ...prev, students: nextStudents };
+      });
+
+      setOverrideStatus('Grade overridden successfully!');
+      setTimeout(() => {
+        setOverrideModal(m => ({ ...m, isOpen: false }));
+        setOverrideStatus(null);
+      }, 700);
+    } catch (err: any) {
+      setOverrideStatus(`Error: ${err?.message || 'Failed to override grade.'}`);
+    } finally {
+      setOverrideSaving(false);
+    }
+  };
 
   if (loading) return <div className="min-h-screen bg-[#121212] text-white p-6"><p className="text-gray-500">Loading gradebook...</p></div>;
   if (error) return <div className="min-h-screen bg-[#121212] text-white p-6"><div className="bg-red-900/30 border border-red-700 text-red-300 px-4 py-2 rounded text-sm">{error}</div></div>;
@@ -72,7 +174,7 @@ export const GradebookPage: React.FC = () => {
       <header className="flex items-center justify-between px-6 py-3 bg-[#1e1e1e] border-b border-gray-800">
         <div className="flex items-center gap-4">
           <button onClick={() => navigate('/')} className="text-gray-400 hover:text-white">&larr; Dashboard</button>
-          <h1 className="text-xl font-bold text-[#aa3bff]">Gradebook</h1>
+          <h1 className="text-xl font-bold text-[#1e40af]">Gradebook</h1>
           <span className="text-sm text-gray-500">{gradebook.total_students} students</span>
         </div>
       </header>
@@ -82,7 +184,7 @@ export const GradebookPage: React.FC = () => {
         {analytics && (
           <div className="grid grid-cols-1 md:grid-cols-4 gap-4">
             <div className="bg-[#1e1e1e] border border-gray-800 rounded-lg p-4">
-              <div className="text-2xl font-bold text-[#aa3bff]">{analytics.average_score_pct}%</div>
+              <div className="text-2xl font-bold text-[#1e40af]">{analytics.average_score_pct}%</div>
               <div className="text-sm text-gray-400">Average Score</div>
             </div>
             <div className="bg-[#1e1e1e] border border-gray-800 rounded-lg p-4">
@@ -169,10 +271,15 @@ export const GradebookPage: React.FC = () => {
                         <div className="space-y-1">
                           {s.submissions.length === 0 && <p className="text-gray-500 text-xs">No submissions yet.</p>}
                           {s.submissions.map((sub, i) => (
-                            <div key={i} className="flex items-center justify-between py-1 text-xs border-b border-gray-800 last:border-0">
-                              <span className="text-gray-300">{sub.assignment_title}</span>
+                            <div key={i} className="flex items-center justify-between py-2 text-xs border-b border-gray-800 last:border-0">
+                              <div className="flex flex-col">
+                                <span className="text-gray-200 font-medium">{sub.assignment_title}</span>
+                                {sub.feedback && (
+                                  <span className="text-gray-500 text-[11px] italic">Feedback: {sub.feedback}</span>
+                                )}
+                              </div>
                               <div className="flex items-center gap-3">
-                                <span className={sub.status === 'graded' ? 'text-green-400' : 'text-yellow-400'}>
+                                <span className={sub.status === 'graded' ? 'text-green-400 font-mono' : 'text-yellow-400 font-mono'}>
                                   {sub.marks_awarded != null ? `${sub.marks_awarded}/${sub.max_marks}` : sub.status}
                                 </span>
                                 <span className="text-gray-600">{sub.submitted_at ? new Date(sub.submitted_at).toLocaleDateString() : ''}</span>
@@ -182,6 +289,17 @@ export const GradebookPage: React.FC = () => {
                                 {sub.memory_usage_kb != null && sub.memory_usage_kb > 0 && (
                                   <span className="text-gray-600">{sub.memory_usage_kb}KB</span>
                                 )}
+
+                                {/* Manual Grade Override Button */}
+                                <button
+                                  onClick={(e) => {
+                                    e.stopPropagation();
+                                    handleOpenOverride(s, sub);
+                                  }}
+                                  className="px-2.5 py-1 bg-[#2a2a2a] hover:bg-[#1e40af] text-gray-300 hover:text-white rounded border border-gray-700 text-[11px] font-semibold transition-colors"
+                                >
+                                  Override Grade
+                                </button>
                               </div>
                             </div>
                           ))}
@@ -199,6 +317,85 @@ export const GradebookPage: React.FC = () => {
           )}
         </div>
       </div>
+
+      {/* Manual Grade Override Modal */}
+      {overrideModal.isOpen && (
+        <div className="fixed inset-0 bg-black/70 backdrop-blur-sm flex items-center justify-center z-50 p-4">
+          <div className="bg-[#1e1e1e] border border-gray-800 rounded-xl p-6 w-full max-w-md shadow-2xl space-y-4">
+            <div className="flex items-start justify-between border-b border-gray-800 pb-3">
+              <div>
+                <h3 className="font-bold text-base text-white">Manual Grade Override</h3>
+                <p className="text-xs text-gray-400 mt-0.5">
+                  {overrideModal.studentName} · {overrideModal.assignmentTitle}
+                </p>
+              </div>
+              <button
+                onClick={() => setOverrideModal(m => ({ ...m, isOpen: false }))}
+                className="text-gray-400 hover:text-white text-lg font-bold"
+              >
+                ✕
+              </button>
+            </div>
+
+            <form onSubmit={handleSaveOverride} className="space-y-4">
+              <div>
+                <label className="block text-xs font-semibold text-gray-300 mb-1">
+                  Marks Awarded (Max: {overrideModal.maxMarks})
+                </label>
+                <input
+                  type="number"
+                  min="0"
+                  max={overrideModal.maxMarks}
+                  value={overrideModal.currentMarks}
+                  onChange={e => setOverrideModal(m => ({ ...m, currentMarks: Number(e.target.value) }))}
+                  className="w-full bg-[#121212] border border-gray-700 rounded-lg px-3 py-2 text-sm text-white font-mono outline-none focus:border-[#1e40af]"
+                  required
+                />
+              </div>
+
+              <div>
+                <label className="block text-xs font-semibold text-gray-300 mb-1">
+                  Written Feedback / Justification
+                </label>
+                <textarea
+                  value={overrideModal.feedback}
+                  onChange={e => setOverrideModal(m => ({ ...m, feedback: e.target.value }))}
+                  placeholder="Provide feedback for the student or grading reason..."
+                  rows={3}
+                  className="w-full bg-[#121212] border border-gray-700 rounded-lg px-3 py-2 text-xs text-white outline-none focus:border-[#1e40af]"
+                />
+              </div>
+
+              {overrideStatus && (
+                <div className={`text-xs px-3 py-2 rounded border ${
+                  overrideStatus.includes('Error')
+                    ? 'bg-red-900/30 border-red-700 text-red-300'
+                    : 'bg-emerald-900/30 border-emerald-700 text-emerald-300'
+                }`}>
+                  {overrideStatus}
+                </div>
+              )}
+
+              <div className="flex justify-end gap-2 pt-2 border-t border-gray-800">
+                <button
+                  type="button"
+                  onClick={() => setOverrideModal(m => ({ ...m, isOpen: false }))}
+                  className="px-4 py-2 rounded-lg bg-gray-800 hover:bg-gray-700 text-xs font-medium text-gray-300"
+                >
+                  Cancel
+                </button>
+                <button
+                  type="submit"
+                  disabled={overrideSaving}
+                  className="px-4 py-2 rounded-lg bg-[#1e40af] hover:bg-[#1d4ed8] disabled:opacity-50 text-xs font-semibold text-white shadow-md"
+                >
+                  {overrideSaving ? 'Saving...' : 'Save Override'}
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
     </div>
   );
 };

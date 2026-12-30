@@ -1,7 +1,12 @@
 import pytest
 import os
-from playwright.sync_api import Page, expect
+try:
+    import pytest_playwright
+    HAS_PLAYWRIGHT = True
+except ImportError:
+    HAS_PLAYWRIGHT = False
 
+@pytest.mark.skipif(not HAS_PLAYWRIGHT, reason="Requires pytest-playwright plugin")
 def test_interactive_terminal_execution(page: Page):
     """
     Automated E2E Test (Frontend Mimic)

@@ -1,0 +1,107 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Ace 2.0 Dashboard - Liquid Glass (Glassmorphism / visionOS) UI</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link href="https://fonts.googleapis.com/css2?family=SF+Pro+Display:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+  <style>
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      background: radial-gradient(circle at 20% 20%, #1e1b4b 0%, #09090b 50%),
+                  radial-gradient(circle at 80% 80%, #311042 0%, #09090b 60%),
+                  radial-gradient(circle at 50% 50%, #032b43 0%, #020617 100%);
+    }
+    .glass-panel {
+      background: rgba(255, 255, 255, 0.05);
+      backdrop-filter: blur(24px);
+      -webkit-backdrop-filter: blur(24px);
+      border: 1px solid rgba(255, 255, 255, 0.12);
+      box-shadow: 0 20px 50px rgba(0, 0, 0, 0.4), inset 0 1px 0 rgba(255, 255, 255, 0.15);
+    }
+    .glass-button {
+      background: rgba(255, 255, 255, 0.1);
+      backdrop-filter: blur(16px);
+      border: 1px solid rgba(255, 255, 255, 0.2);
+      box-shadow: 0 4px 20px rgba(0, 0, 0, 0.2), inset 0 1px 0 rgba(255, 255, 255, 0.2);
+    }
+    .glass-button:hover {
+      background: rgba(255, 255, 255, 0.18);
+      border-color: rgba(255, 255, 255, 0.35);
+    }
+  </style>
+</head>
+<body class="text-white min-h-screen p-8 flex flex-col items-center justify-center">
+
+  <div class="max-w-6xl w-full space-y-8">
+    <!-- Liquid Glass Nav -->
+    <header class="glass-panel rounded-3xl p-4 flex items-center justify-between">
+      <div class="flex items-center gap-3">
+        <div class="w-10 h-10 rounded-2xl bg-white/10 flex items-center justify-center border border-white/20 shadow-inner">
+          <span class="text-xl">🫧</span>
+        </div>
+        <div>
+          <h1 class="text-base font-semibold tracking-wide flex items-center gap-2">
+            Ace Academic Cloud
+            <span class="text-[10px] uppercase tracking-wider px-2 py-0.5 rounded-full bg-cyan-500/20 text-cyan-300 border border-cyan-400/30">Liquid Glass</span>
+          </h1>
+          <p class="text-xs text-white/50">Specially Refracted Optics & Blur</p>
+        </div>
+      </div>
+      <div class="flex items-center gap-3">
+        <span class="text-xs px-3 py-1 rounded-full bg-white/10 border border-white/20 text-emerald-300">● Pods: Synced</span>
+        <div class="w-9 h-9 rounded-full bg-white/15 border border-white/30 flex items-center justify-center text-xs">BL</div>
+      </div>
+    </header>
+
+    <!-- Liquid Glass Cards Grid -->
+    <div class="grid grid-cols-1 md:grid-cols-3 gap-6">
+
+      <!-- Card 1: Classroom Hub -->
+      <div class="glass-panel rounded-3xl p-6 space-y-4 relative overflow-hidden">
+        <div class="absolute -top-12 -right-12 w-32 h-32 bg-blue-500/20 rounded-full blur-2xl"></div>
+        <div class="text-xs font-mono text-cyan-300 tracking-wider">PILLAR 1 · CLASSROOM</div>
+        <h2 class="text-xl font-bold">Distributed Systems</h2>
+        <p class="text-xs text-white/70 leading-relaxed">
+          Google Classroom unified model with LTree syllabus hierarchies, announcements, and proctored exam sessions.
+        </p>
+        <div class="pt-4 border-t border-white/10 flex justify-between items-center text-xs">
+          <span class="text-white/50">40 Enrolled</span>
+          <button class="glass-button px-4 py-2 rounded-xl text-xs font-medium transition-all">Enter Stream →</button>
+        </div>
+      </div>
+
+      <!-- Card 2: Cloud IDE Workspace -->
+      <div class="glass-panel rounded-3xl p-6 space-y-4 relative overflow-hidden">
+        <div class="absolute -top-12 -right-12 w-32 h-32 bg-purple-500/20 rounded-full blur-2xl"></div>
+        <div class="text-xs font-mono text-purple-300 tracking-wider">PILLAR 2 · CLOUD IDE</div>
+        <h2 class="text-xl font-bold">Monaco Sandbox</h2>
+        <p class="text-xs text-white/70 leading-relaxed">
+          Pyodide WebAssembly client-side execution with automatic fallback and pre-warmed Kubernetes pods.
+        </p>
+        <div class="pt-4 border-t border-white/10 flex justify-between items-center text-xs">
+          <span class="text-white/50">xterm.js Active</span>
+          <button class="glass-button px-4 py-2 rounded-xl text-xs font-medium transition-all">Launch IDE →</button>
+        </div>
+      </div>
+
+      <!-- Card 3: Arena & Seminars -->
+      <div class="glass-panel rounded-3xl p-6 space-y-4 relative overflow-hidden">
+        <div class="absolute -top-12 -right-12 w-32 h-32 bg-emerald-500/20 rounded-full blur-2xl"></div>
+        <div class="text-xs font-mono text-emerald-300 tracking-wider">PILLAR 3 · ARENA & CTF</div>
+        <h2 class="text-xl font-bold">CTF Cyber Lab</h2>
+        <p class="text-xs text-white/70 leading-relaxed">
+          Live inter-university scoreboard, dynamic target pod spawning, and synchronized seminar keynotes.
+        </p>
+        <div class="pt-4 border-t border-white/10 flex justify-between items-center text-xs">
+          <span class="text-white/50">3 Active Targets</span>
+          <button class="glass-button px-4 py-2 rounded-xl text-xs font-medium transition-all">Join Arena →</button>
+        </div>
+      </div>
+
+    </div>
+  </div>
+
+</body>
+</html>

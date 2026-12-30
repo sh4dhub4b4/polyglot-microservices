@@ -1,0 +1,8 @@
+{
+  "name": "polyglot-worker",
+  "private": true,
+  "scripts": {
+    "dev": "wrangler dev",
+    "deploy": "wrangler deploy"
+  }
+}

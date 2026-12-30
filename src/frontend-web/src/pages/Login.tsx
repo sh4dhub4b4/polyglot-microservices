@@ -35,7 +35,7 @@ export const Login: React.FC = () => {
     <div className="min-h-screen bg-[#121212] flex items-center justify-center p-4">
       <div className="w-full max-w-md bg-[#1e1e1e] rounded-lg border border-gray-800 p-8 shadow-xl">
         <div className="text-center mb-8">
-          <h1 className="text-3xl font-bold text-[#aa3bff]">Polyglot</h1>
+          <h1 className="text-3xl font-bold text-[#1e40af]">Polyglot</h1>
           <p className="text-gray-400 mt-2">
             {isRegister ? 'Create your account' : 'Sign in to your account'}
           </p>
@@ -54,7 +54,7 @@ export const Login: React.FC = () => {
               type="email"
               value={email}
               onChange={(e) => setEmail(e.target.value)}
-              className="w-full bg-[#2d2d2d] border border-gray-700 rounded px-3 py-2 text-white outline-none focus:border-[#aa3bff]"
+              className="w-full bg-[#2d2d2d] border border-gray-700 rounded px-3 py-2 text-white outline-none focus:border-[#1e40af]"
               placeholder="you@university.edu"
               required
             />
@@ -66,7 +66,7 @@ export const Login: React.FC = () => {
               type="password"
               value={password}
               onChange={(e) => setPassword(e.target.value)}
-              className="w-full bg-[#2d2d2d] border border-gray-700 rounded px-3 py-2 text-white outline-none focus:border-[#aa3bff]"
+              className="w-full bg-[#2d2d2d] border border-gray-700 rounded px-3 py-2 text-white outline-none focus:border-[#1e40af]"
               placeholder="••••••••"
               required
             />
@@ -79,7 +79,7 @@ export const Login: React.FC = () => {
                 type="text"
                 value={displayName}
                 onChange={(e) => setDisplayName(e.target.value)}
-                className="w-full bg-[#2d2d2d] border border-gray-700 rounded px-3 py-2 text-white outline-none focus:border-[#aa3bff]"
+                className="w-full bg-[#2d2d2d] border border-gray-700 rounded px-3 py-2 text-white outline-none focus:border-[#1e40af]"
                 placeholder="Jane Doe"
               />
             </div>
@@ -88,7 +88,7 @@ export const Login: React.FC = () => {
           <button
             type="submit"
             disabled={loading}
-            className="w-full bg-[#aa3bff] hover:bg-[#912ee6] disabled:opacity-50 text-white py-2 rounded font-semibold transition-colors"
+            className="w-full bg-[#1e40af] hover:bg-[#1d4ed8] disabled:opacity-50 text-white py-2 rounded font-semibold transition-colors"
           >
             {loading ? 'Please wait...' : isRegister ? 'Create Account' : 'Sign In'}
           </button>
@@ -97,13 +97,13 @@ export const Login: React.FC = () => {
         <div className="mt-6 text-center text-sm text-gray-500">
           {isRegister ? (
             <>Already have an account?{' '}
-              <button onClick={() => setIsRegister(false)} className="text-[#aa3bff] hover:underline">
+              <button onClick={() => setIsRegister(false)} className="text-[#1e40af] hover:underline">
                 Sign in
               </button>
             </>
           ) : (
             <>Don't have an account?{' '}
-              <button onClick={() => setIsRegister(true)} className="text-[#aa3bff] hover:underline">
+              <button onClick={() => setIsRegister(true)} className="text-[#1e40af] hover:underline">
                 Create one
               </button>
             </>

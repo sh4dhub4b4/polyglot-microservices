@@ -39,7 +39,7 @@ export const ExamResultsPage: React.FC = () => {
           <button onClick={() => navigate('/exams')} className="text-gray-400 hover:text-white text-sm">
             ← Exams
           </button>
-          <h1 className="text-xl font-bold text-[#aa3bff]">
+          <h1 className="text-xl font-bold text-[#1e40af]">
             {isFaculty ? 'Exam Sessions' : 'My Results'}
           </h1>
         </div>
@@ -82,7 +82,7 @@ export const ExamResultsPage: React.FC = () => {
           results && (
             <div className="space-y-4">
               <div className="bg-[#1e1e1e] border border-gray-800 rounded-lg p-4">
-                <div className="text-2xl font-bold text-[#aa3bff]">
+                <div className="text-2xl font-bold text-[#1e40af]">
                   {results.total_marks} / {results.max_marks}
                 </div>
                 <div className="text-sm text-gray-400">

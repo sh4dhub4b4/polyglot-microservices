@@ -1,22 +1,33 @@
 import { BrowserRouter, Routes, Route } from 'react-router-dom';
+
+// Core Pillars & Shared Pages
 import { Dashboard } from './pages/Dashboard';
 import { Workspace } from './pages/Workspace';
 import { Login } from './pages/Login';
-import { CatalogPage } from './pages/CatalogPage';
-import { SemesterManage } from './pages/SemesterManage';
-import { GradebookPage } from './pages/GradebookPage';
-import { AdminDashboard } from './pages/AdminDashboard';
-import { StudentCourses } from './pages/StudentCourses';
-import { TeacherCoursePage } from './pages/TeacherCoursePage';
-import { StudentGradesPage } from './pages/StudentGradesPage';
-import { StudentProgressPage } from './pages/StudentProgressPage';
-import { FacultyProgressPage } from './pages/FacultyProgressPage';
-import { CourseModulesPage } from './pages/CourseModulesPage';
-import { ExamListPage } from './pages/ExamListPage';
-import { ExamCreatePage } from './pages/ExamCreatePage';
-import { ExamResultsPage } from './pages/ExamResultsPage';
-import { ExamTakePage } from './pages/ExamTakePage';
 import { ArenaPage } from './pages/ArenaPage';
+import { ExamListPage } from './pages/ExamListPage';
+
+// Role Domains: Admin
+import { AdminDashboard, SemesterManage, CatalogPage, AdminObservabilityPage } from './pages/admin';
+
+// Role Domains: Faculty
+import {
+  TeacherCoursePage,
+  GradebookPage,
+  CourseModulesPage,
+  FacultyProgressPage,
+  ExamCreatePage,
+} from './pages/faculty';
+
+// Role Domains: Student
+import {
+  StudentCourses,
+  StudentGradesPage,
+  StudentProgressPage,
+  ExamTakePage,
+  ExamResultsPage,
+} from './pages/student';
+
 import { ProtectedRoute } from './components/ProtectedRoute';
 
 function App() {
@@ -30,6 +41,7 @@ function App() {
         <Route path="/admin/semesters" element={<ProtectedRoute><SemesterManage /></ProtectedRoute>} />
         <Route path="/teacher/courses/:courseId/gradebook" element={<ProtectedRoute><GradebookPage /></ProtectedRoute>} />
         <Route path="/admin" element={<ProtectedRoute><AdminDashboard /></ProtectedRoute>} />
+        <Route path="/admin/monitoring" element={<ProtectedRoute><AdminObservabilityPage /></ProtectedRoute>} />
         <Route path="/student/courses" element={<ProtectedRoute><StudentCourses /></ProtectedRoute>} />
         <Route path="/teacher/courses/:courseId" element={<ProtectedRoute><TeacherCoursePage /></ProtectedRoute>} />
         <Route path="/teacher/courses/:courseId/modules" element={<ProtectedRoute><CourseModulesPage /></ProtectedRoute>} />

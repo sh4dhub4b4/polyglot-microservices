@@ -1,0 +1,118 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Ace 2.0 Dashboard - Neomorphism (Soft UI)</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <style>
+    body {
+      background-color: #e0e5ec;
+      color: #334155;
+      font-family: system-ui, -apple-system, sans-serif;
+    }
+    .neu-flat {
+      background: #e0e5ec;
+      box-shadow: 9px 9px 18px #bec3c9, -9px -9px 18px #ffffff;
+      border-radius: 24px;
+    }
+    .neu-inset {
+      background: #e0e5ec;
+      box-shadow: inset 6px 6px 12px #bec3c9, inset -6px -6px 12px #ffffff;
+      border-radius: 20px;
+    }
+    .neu-btn {
+      background: #e0e5ec;
+      box-shadow: 6px 6px 12px #bec3c9, -6px -6px 12px #ffffff;
+      transition: all 0.2s ease;
+      border-radius: 16px;
+    }
+    .neu-btn:hover {
+      box-shadow: 3px 3px 6px #bec3c9, -3px -3px 6px #ffffff;
+    }
+    .neu-btn:active {
+      box-shadow: inset 4px 4px 8px #bec3c9, inset -4px -4px 8px #ffffff;
+    }
+  </style>
+</head>
+<body class="min-h-screen p-8 flex flex-col items-center justify-center">
+
+  <div class="max-w-6xl w-full space-y-8">
+    <!-- Header -->
+    <header class="neu-flat p-5 flex items-center justify-between">
+      <div class="flex items-center gap-3">
+        <div class="w-12 h-12 neu-inset flex items-center justify-center text-blue-600 font-bold text-lg">
+          A
+        </div>
+        <div>
+          <h1 class="text-base font-bold text-slate-700 flex items-center gap-2">
+            Ace Academic Cloud
+            <span class="text-[10px] uppercase font-mono px-2 py-0.5 rounded-full bg-slate-300 text-slate-700">Neomorphism</span>
+          </h1>
+          <p class="text-xs text-slate-500">Soft Extruded & Inset Surfaces</p>
+        </div>
+      </div>
+      <div class="neu-btn px-4 py-2 text-xs font-semibold text-slate-600 cursor-pointer">
+        Student Profile (MIT)
+      </div>
+    </header>
+
+    <!-- Cards Grid -->
+    <div class="grid grid-cols-1 md:grid-cols-3 gap-8">
+      
+      <!-- Card 1 -->
+      <div class="neu-flat p-6 space-y-4">
+        <div class="w-10 h-10 neu-inset flex items-center justify-center text-blue-500 font-bold">
+          🎓
+        </div>
+        <h2 class="text-lg font-bold text-slate-700">Course Stream</h2>
+        <p class="text-xs text-slate-500 leading-relaxed">
+          Google Classroom academic model with assignments, rubrics, and automated grading pipelines.
+        </p>
+        <div class="neu-inset p-3 text-xs text-slate-600">
+          Due: Raft Consensus Lab (Tomorrow)
+        </div>
+        <button class="w-full neu-btn py-3 text-xs font-bold text-blue-600">
+          Open Course →
+        </button>
+      </div>
+
+      <!-- Card 2 -->
+      <div class="neu-flat p-6 space-y-4">
+        <div class="w-10 h-10 neu-inset flex items-center justify-center text-indigo-500 font-bold">
+          💻
+        </div>
+        <h2 class="text-lg font-bold text-slate-700">Dev Sandbox</h2>
+        <p class="text-xs text-slate-500 leading-relaxed">
+          Multi-pane Monaco IDE with live compiler badges and Pyodide WebAssembly fallback.
+        </p>
+        <div class="neu-inset p-3 text-xs text-slate-600">
+          Status: WASM & K8s Pod Ready
+        </div>
+        <button class="w-full neu-btn py-3 text-xs font-bold text-indigo-600">
+          Open Workspace →
+        </button>
+      </div>
+
+      <!-- Card 3 -->
+      <div class="neu-flat p-6 space-y-4">
+        <div class="w-10 h-10 neu-inset flex items-center justify-center text-purple-500 font-bold">
+          🏆
+        </div>
+        <h2 class="text-lg font-bold text-slate-700">CTF Lab Arena</h2>
+        <p class="text-xs text-slate-500 leading-relaxed">
+          Vulnerable binary target pod containers with direct WebShell and real-time scoreboard.
+        </p>
+        <div class="neu-inset p-3 text-xs text-slate-600">
+          Rank: #1 MIT Team (450 Pts)
+        </div>
+        <button class="w-full neu-btn py-3 text-xs font-bold text-purple-600">
+          Enter Arena →
+        </button>
+      </div>
+
+    </div>
+  </div>
+
+</body>
+</html>

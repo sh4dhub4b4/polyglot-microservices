@@ -40,3 +40,14 @@ class ExamSessionStatus(enum.Enum):
     DISCONNECTED = "disconnected"
     SUBMITTED = "submitted"
     TERMINATED = "terminated"
+
+
+class AuditAction(enum.Enum):
+    GRADE_OVERRIDE = "grade_override"
+    EXAM_BLUR_STRIKE = "exam_blur_strike"
+    EXAM_FULLSCREEN_EXIT = "exam_fullscreen_exit"
+    CREDIT_ALLOCATION = "credit_allocation"
+    FORCE_WASM_TOGGLE = "force_wasm_toggle"
+    MODULE_REORDER = "module_reorder"
+    FLAG_SUBMISSION = "flag_submission"
+

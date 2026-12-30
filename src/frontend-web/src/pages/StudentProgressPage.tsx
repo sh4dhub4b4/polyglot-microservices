@@ -39,7 +39,7 @@ export const StudentProgressPage: React.FC = () => {
       <header className="flex items-center justify-between px-6 py-3 bg-[#1e1e1e] border-b border-gray-800">
         <div className="flex items-center gap-4">
           <button onClick={() => navigate('/')} className="text-gray-400 hover:text-white">&larr;</button>
-          <h1 className="text-xl font-bold text-[#aa3bff]">My Progress</h1>
+          <h1 className="text-xl font-bold text-[#1e40af]">My Progress</h1>
         </div>
       </header>
 
@@ -48,7 +48,7 @@ export const StudentProgressPage: React.FC = () => {
 
         <div className="grid grid-cols-1 md:grid-cols-4 gap-4">
           <div className="bg-[#1e1e1e] border border-gray-800 rounded-lg p-4">
-            <div className="text-2xl font-bold text-[#aa3bff]">{totalCourses}</div>
+            <div className="text-2xl font-bold text-[#1e40af]">{totalCourses}</div>
             <div className="text-sm text-gray-400">Enrolled Courses</div>
           </div>
           <div className="bg-[#1e1e1e] border border-gray-800 rounded-lg p-4">
@@ -70,7 +70,7 @@ export const StudentProgressPage: React.FC = () => {
             <div key={c.course_offering_id} className="bg-[#1e1e1e] border border-gray-800 rounded-lg px-4 py-4">
               <div className="flex items-center justify-between mb-3">
                 <div>
-                  <span className="text-[#aa3bff] font-mono text-sm">{c.course_code}</span>
+                  <span className="text-[#1e40af] font-mono text-sm">{c.course_code}</span>
                   <span className="ml-2 font-medium">{c.course_title}</span>
                 </div>
                 <span className={`font-semibold text-sm ${c.completion_pct >= 75 ? 'text-green-400' : c.completion_pct >= 50 ? 'text-yellow-400' : 'text-red-400'}`}>

@@ -1,0 +1,80 @@
+--- a/src/api-gateway/src/presentation/arena_router.py
++++ b/src/api-gateway/src/presentation/arena_router.py
+@@ -334,24 +334,60 @@
++    user_id = user.get("id") if user else None
++
++    if not is_correct:
++        # Record submission audit for failed attempt
++        client.table("ctf_submissions").insert({
++            "id": str(uuid.uuid4()),
++            "challenge_id": id,
++            "user_id": user_id,
++            "submitted_flag": submitted_flag,
++            "is_valid": False,
++            "points_awarded": 0,
++            "submitted_at": datetime.now(timezone.utc).isoformat()
++        }).execute()
++
++        return FlagSubmissionResponse(
++            valid=False,
++            points_awarded=0,
++            new_total=1450,
++            message="Incorrect flag. Payload rejected."
++        )
++
++    # 3. Check for duplicate solve (idempotency)
++    # If already solved by the user/challenge (is_solved is True or submission exists)
++    has_user_prior_solve = False
++    if user_id:
++        prior_res = client.table("ctf_submissions").select("id").eq("challenge_id", id).eq("user_id", user_id).eq("is_valid", True).execute()
++        if prior_res.data:
++            has_user_prior_solve = True
++
++    is_already_solved = bool(chal.get("is_solved") or chal.get("isSolved") or has_user_prior_solve)
++    chal_points = int(chal.get("points", 100))
++
++    if is_already_solved:
++        # Record duplicate submission audit with 0 points awarded
++        client.table("ctf_submissions").insert({
++            "id": str(uuid.uuid4()),
++            "challenge_id": id,
++            "user_id": user_id,
++            "submitted_flag": submitted_flag,
++            "is_valid": True,
++            "points_awarded": 0,
++            "submitted_at": datetime.now(timezone.utc).isoformat()
++        }).execute()
++
++        return FlagSubmissionResponse(
++            valid=True,
++            points_awarded=0,
++            new_total=1450 + chal_points,
++            message="Flag already submitted and verified for this challenge."
++        )
++
++    # 4. First-time solve: record audit, increment solved_count, mark solved, and award points
++    client.table("ctf_submissions").insert({
++        "id": str(uuid.uuid4()),
++        "challenge_id": id,
++        "user_id": user_id,
++        "submitted_flag": submitted_flag,
++        "is_valid": True,
++        "points_awarded": chal_points,
++        "submitted_at": datetime.now(timezone.utc).isoformat()
++    }).execute()
++
++    new_solved = int(chal.get("solved_count", 0)) + 1
++    client.table("ctf_challenges").update({
++        "solved_count": new_solved,
++        "solvedCount": new_solved,
++        "is_solved": True,
++        "isSolved": True
++    }).eq("id", id).execute()
++
++    new_total = 1450 + chal_points
++    return FlagSubmissionResponse(
++        valid=True,
++        points_awarded=chal_points,
++        new_total=new_total,
++        message="Flag captured successfully! Points awarded."
++    )

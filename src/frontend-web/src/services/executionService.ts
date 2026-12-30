@@ -14,7 +14,7 @@ interface RunCallbacks {
 class ExecutionService {
   private ws: WebSocket | null = null;
 
-  runCode(
+  async runCode(
     code: string,
     language: string,
     stdin: string,
@@ -22,79 +22,144 @@ class ExecutionService {
   ): Promise<void> {
     const { token, user } = useAuthStore.getState();
     const wsUrl = `${window.location.protocol === 'https:' ? 'wss:' : 'ws:'}//${window.location.host}/ws/execute`;
-    this.ws = new WebSocket(wsUrl);
 
-    return new Promise((resolve) => {
-      const ws = this.ws!;
+    let reconnectAttempts = 0;
+    const maxReconnectAttempts = 1;
 
-      ws.onopen = () => {
-        ws.send(JSON.stringify({
-          source_code: code,
-          env_type: language,
-          student_id: user?.userId || 'unknown',
-          mode: 'interactive',
-          stdin_data: stdin || '',
-          token: token,
-        }));
-      };
+    const tryConnect = (): Promise<void> => {
+      return new Promise((resolve) => {
+        let connectionEstablished = false;
+        let connectionTimeout: any = null;
 
-      ws.onmessage = (event) => {
-        const data = JSON.parse(event.data);
-        const status = data.status;
+        const handleFallback = async (reason: string, doneResolve: () => void) => {
+          if (connectionTimeout) clearTimeout(connectionTimeout);
+          this.cleanup();
 
-        switch (status) {
-          case 'queued':
-            cb.onStateChange('queued');
-            cb.onStatus(data.message || 'Queued...');
-            break;
-          case 'executing':
-            cb.onStateChange('executing');
-            cb.onStatus(data.message || 'Executing...');
-            break;
-          case 'stdout':
-            cb.onStdout(data.stdout || '');
-            break;
-          case 'stderr':
-            cb.onStderr(data.stderr || '');
-            break;
-          case 'completed':
-            cb.onStateChange('completed');
-            if (data.stdout) cb.onStdout(data.stdout);
-            if (data.stderr) cb.onStderr(data.stderr);
-            cb.onDone(data.exit_code ?? 0);
-            this.cleanup();
-            resolve();
-            break;
-          case 'compile_error':
+          if (reconnectAttempts < maxReconnectAttempts) {
+            reconnectAttempts++;
+            cb.onStatus(`Connection failed (${reason}). Retrying (attempt ${reconnectAttempts}/${maxReconnectAttempts})...`);
+            setTimeout(() => {
+              tryConnect().then(doneResolve);
+            }, 1000);
+            return;
+          }
+
+          // Fallback strategy: if language is Python, fallback to in-browser Pyodide WASM
+          const isPython = language.toLowerCase().includes('python');
+          if (isPython) {
+            cb.onStatus('Backend pod unreachable. Auto-falling back to client-side Pyodide WASM...');
+            cb.onStderr('\x1b[33m[!] Remote Sandbox Pod unreachable. Auto-switched to In-Browser Pyodide WASM runtime.\x1b[0m\r\n');
+            await this._runPyodide(code, stdin, cb);
+            doneResolve();
+          } else {
             cb.onStateChange('error');
-            cb.onError(data.message || 'Compilation failed');
-            if (data.stderr) cb.onStderr(data.stderr);
-            this.cleanup();
-            resolve();
-            break;
-          case 'error':
-            cb.onStateChange('error');
-            cb.onError(data.message || 'Execution failed');
-            this.cleanup();
-            resolve();
-            break;
-          default:
-            if (data.stdout) cb.onStdout(data.stdout);
-            if (data.stderr) cb.onStderr(data.stderr);
+            cb.onError(`WebSocket execution error: ${reason}. Backend pod service unreachable.`);
+            cb.onStderr(`\x1b[31m[-] Error: Could not connect to sandbox runner for ${language}. Auto-fallback to WASM is only available for Python.\x1b[0m\r\n`);
+            doneResolve();
+          }
+        };
+
+        try {
+          this.ws = new WebSocket(wsUrl);
+        } catch (e: any) {
+          handleFallback(e?.message || 'WebSocket initialization failed', resolve);
+          return;
         }
-      };
 
-      ws.onerror = () => {
-        cb.onStateChange('error');
-        cb.onError('WebSocket connection error. Is the server running?');
-        this.cleanup();
-        resolve();
-      };
+        const ws = this.ws;
 
-      ws.onclose = () => {
-        this.ws = null;
-      };
-    });
+        connectionTimeout = setTimeout(() => {
+          if (!connectionEstablished && ws.readyState !== WebSocket.OPEN) {
+            try { ws.close(); } catch (_) {}
+            handleFallback('Connection timed out to execution backend', resolve);
+          }
+        }, 3500);
+
+        ws.onopen = () => {
+          connectionEstablished = true;
+          clearTimeout(connectionTimeout);
+          try {
+            ws.send(JSON.stringify({
+              source_code: code,
+              env_type: language,
+              student_id: user?.userId || 'unknown',
+              mode: 'interactive',
+              stdin_data: stdin || '',
+              token: token,
+            }));
+          } catch (err: any) {
+            handleFallback(err?.message || 'Failed to send payload', resolve);
+          }
+        };
+
+        ws.onmessage = (event) => {
+          try {
+            const data = JSON.parse(event.data);
+            const status = data.status;
+
+            switch (status) {
+              case 'queued':
+                cb.onStateChange('queued');
+                cb.onStatus(data.message || 'Queued...');
+                break;
+              case 'executing':
+                cb.onStateChange('executing');
+                cb.onStatus(data.message || 'Executing...');
+                break;
+              case 'stdout':
+                cb.onStdout(data.stdout || '');
+                break;
+              case 'stderr':
+                cb.onStderr(data.stderr || '');
+                break;
+              case 'completed':
+                cb.onStateChange('completed');
+                if (data.stdout) cb.onStdout(data.stdout);
+                if (data.stderr) cb.onStderr(data.stderr);
+                cb.onDone(data.exit_code ?? 0);
+                this.cleanup();
+                resolve();
+                break;
+              case 'compile_error':
+                cb.onStateChange('error');
+                cb.onError(data.message || 'Compilation failed');
+                if (data.stderr) cb.onStderr(data.stderr);
+                this.cleanup();
+                resolve();
+                break;
+              case 'error':
+                cb.onStateChange('error');
+                cb.onError(data.message || 'Execution failed');
+                this.cleanup();
+                resolve();
+                break;
+              default:
+                if (data.stdout) cb.onStdout(data.stdout);
+                if (data.stderr) cb.onStderr(data.stderr);
+            }
+          } catch (err: any) {
+            cb.onStderr(`\x1b[31m[-] Malformed server message: ${err?.message || err}\x1b[0m\r\n`);
+          }
+        };
+
+        ws.onerror = () => {
+          if (!connectionEstablished) {
+            handleFallback('WebSocket connection error (server offline)', resolve);
+          } else {
+            cb.onStateChange('error');
+            cb.onError('WebSocket connection lost during execution.');
+            this.cleanup();
+            resolve();
+          }
+        };
+
+        ws.onclose = () => {
+          this.ws = null;
+        };
+      });
+    };
+
+    return tryConnect();
   }
 
   runWasm(

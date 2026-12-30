@@ -42,7 +42,7 @@ export const StudentGradesPage: React.FC = () => {
       <header className="flex items-center justify-between px-6 py-3 bg-[#1e1e1e] border-b border-gray-800">
         <div className="flex items-center gap-4">
           <button onClick={() => navigate('/')} className="text-gray-400 hover:text-white">&larr;</button>
-          <h1 className="text-xl font-bold text-[#aa3bff]">My Grades</h1>
+          <h1 className="text-xl font-bold text-[#1e40af]">My Grades</h1>
         </div>
       </header>
 
@@ -52,7 +52,7 @@ export const StudentGradesPage: React.FC = () => {
         {/* Summary cards */}
         <div className="grid grid-cols-1 md:grid-cols-4 gap-4">
           <div className="bg-[#1e1e1e] border border-gray-800 rounded-lg p-4">
-            <div className="text-2xl font-bold text-[#aa3bff]">{totalCourses}</div>
+            <div className="text-2xl font-bold text-[#1e40af]">{totalCourses}</div>
             <div className="text-sm text-gray-400">Total Courses</div>
           </div>
           <div className="bg-[#1e1e1e] border border-gray-800 rounded-lg p-4">
@@ -85,7 +85,7 @@ export const StudentGradesPage: React.FC = () => {
               {courses.map((c) => (
                 <tr key={c.course_offering_id} className="border-t border-gray-800 hover:bg-[#252525]">
                   <td className="px-4 py-3">
-                    <span className="text-[#aa3bff] font-mono text-sm">{c.course_code}</span>
+                    <span className="text-[#1e40af] font-mono text-sm">{c.course_code}</span>
                     <span className="ml-2 font-medium">{c.course_title}</span>
                   </td>
                   <td className="px-4 py-3 text-gray-400">{c.semester_name || '-'}</td>

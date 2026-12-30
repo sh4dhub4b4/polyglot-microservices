@@ -48,12 +48,12 @@ export const ExamListPage: React.FC = () => {
           <button onClick={() => navigate('/')} className="text-gray-400 hover:text-white text-sm">
             ← Dashboard
           </button>
-          <h1 className="text-xl font-bold text-[#aa3bff]">Exams</h1>
+          <h1 className="text-xl font-bold text-[#1e40af]">Exams</h1>
         </div>
         {isFaculty && (
           <button
             onClick={() => navigate('/teacher/exams/new')}
-            className="bg-[#aa3bff] hover:bg-[#912ee6] px-4 py-1.5 rounded text-sm font-semibold transition-colors"
+            className="bg-[#1e40af] hover:bg-[#1d4ed8] px-4 py-1.5 rounded text-sm font-semibold transition-colors"
           >
             + New Exam
           </button>
@@ -102,7 +102,7 @@ export const ExamListPage: React.FC = () => {
                 {isStudent && (exam.status === 'published' || exam.status === 'scheduled' || exam.status === 'active') && (
                   <button
                     onClick={() => handleStart(exam.id)}
-                    className="bg-[#aa3bff] hover:bg-[#912ee6] px-3 py-1 rounded text-xs font-semibold transition-colors"
+                    className="bg-[#1e40af] hover:bg-[#1d4ed8] px-3 py-1 rounded text-xs font-semibold transition-colors"
                   >
                     Start
                   </button>

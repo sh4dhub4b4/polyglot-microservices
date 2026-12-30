@@ -1,0 +1,114 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Ace 2.0 Dashboard - Neo-Brutalism (Bold & High Contrast)</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;700;900&family=JetBrains+Mono:wght@700&display=swap" rel="stylesheet">
+  <style>
+    body {
+      background-color: #fffbeb;
+      font-family: 'Space Grotesk', sans-serif;
+      color: #000;
+    }
+    .brutal-box {
+      background-color: #fff;
+      border: 3px solid #000;
+      box-shadow: 6px 6px 0px #000;
+      border-radius: 8px;
+    }
+    .brutal-btn {
+      background-color: #ffde59;
+      border: 3px solid #000;
+      box-shadow: 4px 4px 0px #000;
+      font-weight: 700;
+      transition: all 0.15s ease;
+      border-radius: 6px;
+    }
+    .brutal-btn:hover {
+      transform: translate(-2px, -2px);
+      box-shadow: 6px 6px 0px #000;
+    }
+    .brutal-btn:active {
+      transform: translate(2px, 2px);
+      box-shadow: 2px 2px 0px #000;
+    }
+    .font-mono { font-family: 'JetBrains Mono', monospace; }
+  </style>
+</head>
+<body class="min-h-screen p-8 flex flex-col items-center">
+
+  <div class="max-w-6xl w-full space-y-8">
+    <!-- Header -->
+    <header class="brutal-box p-5 flex items-center justify-between bg-[#5ce1e6]">
+      <div class="flex items-center gap-3">
+        <div class="w-12 h-12 bg-black text-white flex items-center justify-center font-black text-2xl border-2 border-black">
+          A
+        </div>
+        <div>
+          <h1 class="text-xl font-black uppercase tracking-tight">
+            ACE ACADEMIC CLOUD
+            <span class="text-xs bg-black text-yellow-300 px-2 py-0.5 ml-2 font-mono">BRUTALISM</span>
+          </h1>
+          <p class="text-xs font-bold uppercase tracking-wider text-black">NO-NONSENSE HIGH CONTRAST SPEC</p>
+        </div>
+      </div>
+      <div class="brutal-btn bg-white px-4 py-2 text-xs uppercase font-black cursor-pointer">
+        STATUS: 100% OPERATIONAL
+      </div>
+    </header>
+
+    <!-- Cards Grid -->
+    <div class="grid grid-cols-1 md:grid-cols-3 gap-6">
+
+      <!-- Card 1 -->
+      <div class="brutal-box p-6 space-y-4 bg-[#ff66c4]">
+        <div class="flex justify-between items-center border-b-2 border-black pb-2">
+          <span class="font-mono text-xs font-black uppercase">PILLAR 1: CLASSROOM</span>
+          <span class="bg-black text-white text-xs px-2 py-0.5 font-mono">FALL 2026</span>
+        </div>
+        <h2 class="text-2xl font-black uppercase">DISTRIBUTED SYSTEMS</h2>
+        <p class="text-xs font-bold leading-relaxed border-2 border-black p-3 bg-white">
+          Syllabus Units, Hierarchical Modules, and Proctored Exam anti-cheat lockdown.
+        </p>
+        <button class="w-full brutal-btn bg-white py-3 text-sm uppercase">
+          ENTER CLASSWORK [->]
+        </button>
+      </div>
+
+      <!-- Card 2 -->
+      <div class="brutal-box p-6 space-y-4 bg-[#7ed957]">
+        <div class="flex justify-between items-center border-b-2 border-black pb-2">
+          <span class="font-mono text-xs font-black uppercase">PILLAR 2: CODE IDE</span>
+          <span class="bg-black text-white text-xs px-2 py-0.5 font-mono">MONACO</span>
+        </div>
+        <h2 class="text-2xl font-black uppercase">CLOUD WORKSPACE</h2>
+        <p class="text-xs font-bold leading-relaxed border-2 border-black p-3 bg-white">
+          Pyodide WASM in-browser runtime + Linux Pod Container Sandbox + xterm.js terminal.
+        </p>
+        <button class="w-full brutal-btn bg-white py-3 text-sm uppercase">
+          LAUNCH EDITOR [->]
+        </button>
+      </div>
+
+      <!-- Card 3 -->
+      <div class="brutal-box p-6 space-y-4 bg-[#ffbd59]">
+        <div class="flex justify-between items-center border-b-2 border-black pb-2">
+          <span class="font-mono text-xs font-black uppercase">PILLAR 3: CTF ARENA</span>
+          <span class="bg-black text-white text-xs px-2 py-0.5 font-mono">RANK #1</span>
+        </div>
+        <h2 class="text-2xl font-black uppercase">CYBERSECURITY ARENA</h2>
+        <p class="text-xs font-bold leading-relaxed border-2 border-black p-3 bg-white">
+          Zero-trust target deployment, interactive WebShell, and real-time score shift animations.
+        </p>
+        <button class="w-full brutal-btn bg-white py-3 text-sm uppercase">
+          ENTER ARENA [->]
+        </button>
+      </div>
+
+    </div>
+  </div>
+
+</body>
+</html>

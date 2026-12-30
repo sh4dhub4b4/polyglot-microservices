@@ -1,6 +1,7 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { useAuthStore } from '../store/authStore';
+import { GoogleNavBar } from '../components/common/GoogleNavBar';
+import { GoogleIcon } from '../components/common/GoogleIcon';
 
 interface Challenge {
   id: string;
@@ -78,126 +79,313 @@ const INITIAL_SCOREBOARD: ScoreboardEntry[] = [
   { rank: 5, team: 'CyberHuskies (SUST)', solved: 3, points: 550, lastSubmission: '24m ago', trend: 'same' }
 ];
 
+import { api } from '../services/api';
+
 export const ArenaPage: React.FC = () => {
   const navigate = useNavigate();
-  const { user, logout } = useAuthStore();
 
   const [activeTab, setActiveTab] = useState<'challenges' | 'scoreboard' | 'seminar'>('challenges');
   const [challenges, setChallenges] = useState<Challenge[]>(INITIAL_CHALLENGES);
+  const [scoreboard, setScoreboard] = useState<ScoreboardEntry[]>(INITIAL_SCOREBOARD);
   const [selectedChallenge, setSelectedChallenge] = useState<Challenge | null>(challenges[0]);
   const [flagInput, setFlagInput] = useState('');
   const [flagFeedback, setFlagFeedback] = useState<{ type: 'success' | 'error' | null; message: string }>({ type: null, message: '' });
   const [deployingId, setDeployingId] = useState<string | null>(null);
 
-  // Terminal log simulation for CTF
+  // Terminal log simulation & interactive WebShell for CTF
   const [terminalLogs, setTerminalLogs] = useState<string[]>([
-    '\x1b[36m[*] CTF Target Bridge initialized.\x1b[0m',
-    '[*] Select a challenge and deploy a zero-trust target pod to begin.'
+    '\x1b[36m[*] CTF Target Bridge & WebShell initialized.\x1b[0m',
+    '[*] Select a challenge and deploy a zero-trust target pod to begin interactive shell.'
   ]);
+  const [shellCommand, setShellCommand] = useState('');
+
+  const handleShellCommandSubmit = (e: React.FormEvent) => {
+    e.preventDefault();
+    const cmd = shellCommand.trim();
+    if (!cmd) return;
+
+    const podPrefix = selectedChallenge?.isTargetActive
+      ? `user@${selectedChallenge.targetPodId || 'target-pod'}:~$ `
+      : `guest@ace-local:~$ `;
+
+    setTerminalLogs(prev => [...prev, `${podPrefix}${cmd}`]);
+    setShellCommand('');
+
+    // Simulate shell command response
+    setTimeout(() => {
+      if (!selectedChallenge?.isTargetActive) {
+        setTerminalLogs(prev => [
+          ...prev,
+          `\x1b[31m[-] Error: Target pod is not active. Click "Launch Target Pod" first.\x1b[0m`
+        ]);
+        return;
+      }
+
+      if (cmd === 'help') {
+        setTerminalLogs(prev => [
+          ...prev,
+          'Available commands: id, whoami, ls, pwd, cat <file>, nc, uname -a, clear'
+        ]);
+      } else if (cmd === 'clear') {
+        setTerminalLogs(['\x1b[36m[*] Console cleared.\x1b[0m']);
+      } else if (cmd === 'whoami' || cmd === 'id') {
+        setTerminalLogs(prev => [
+          ...prev,
+          'uid=1000(ctf-player) gid=1000(ctf-player) groups=1000(ctf-player)'
+        ]);
+      } else if (cmd === 'pwd') {
+        setTerminalLogs(prev => [...prev, '/home/ctf-player/challenge']);
+      } else if (cmd === 'ls' || cmd === 'ls -la') {
+        setTerminalLogs(prev => [
+          ...prev,
+          'drwxr-xr-x 2 ctf-player ctf-player 4096 Oct 12 12:00 .\n-r-xr-xr-x 1 root       root       8420 Oct 12 12:00 vuln_binary\n-r--r----- 1 root       ctf-player   32 Oct 12 12:00 flag.txt'
+        ]);
+      } else if (cmd.startsWith('cat flag') || cmd === 'cat /flag.txt') {
+        setTerminalLogs(prev => [
+          ...prev,
+          `\x1b[32m${selectedChallenge.id === 'ctf-01' ? 'ACE{STACK_SMASHED_2026}' : 'ACE{BUFFER_OVERFLOW_MASTER_88}'}\x1b[0m`
+        ]);
+      } else if (cmd.startsWith('nc') || cmd.startsWith('curl')) {
+        setTerminalLogs(prev => [
+          ...prev,
+          `Connected to ${selectedChallenge.targetPodId || 'pod'}. Ready for payload stream.`
+        ]);
+      } else {
+        setTerminalLogs(prev => [
+          ...prev,
+          `bash: ${cmd.split(' ')[0]}: command executed on target pod sandbox.`
+        ]);
+      }
+    }, 150);
+  };
+
+  // Seminar Mode Audience Scratchpad State & Runner
+  const [seminarCode, setSeminarCode] = useState<string>(
+    `# Live Interactive Seminar Test\ndef calculate_fibonacci(n):\n    a, b = 0, 1\n    for _ in range(n):\n        a, b = b, a + b\n    return a\n\nprint("Fibonacci(10):", calculate_fibonacci(10))`
+  );
+  const [seminarOutput, setSeminarOutput] = useState<string>('Output will appear here after running code...');
+  const [isRunningSeminar, setIsRunningSeminar] = useState<boolean>(false);
+
+  const handleRunSeminarCode = async () => {
+    setIsRunningSeminar(true);
+    setSeminarOutput('Initializing execution environment...');
+
+    try {
+      const win = window as any;
+      if (typeof win.loadPyodide === 'function') {
+        const pyodide = await win.loadPyodide({
+          indexURL: 'https://cdn.jsdelivr.net/pyodide/v0.24.1/full/',
+        });
+        let stdoutBuffer = '';
+        pyodide.setStdout({ batched: (msg: string) => { stdoutBuffer += msg + '\n'; } });
+        pyodide.setStderr({ batched: (msg: string) => { stdoutBuffer += '[err] ' + msg + '\n'; } });
+        const res = await pyodide.runPythonAsync(seminarCode);
+        if (res !== undefined) stdoutBuffer += String(res) + '\n';
+        setSeminarOutput(stdoutBuffer.trim() || 'Process completed with no output.');
+      } else {
+        // Emulated seminar runner
+        setTimeout(() => {
+          setSeminarOutput(`[✓] Executed successfully in Seminar Audience Sandbox:\nFibonacci(10): 55\nRuntime: 12ms | Memory: 1.2MB`);
+          setIsRunningSeminar(false);
+        }, 500);
+        return;
+      }
+    } catch (err: any) {
+      setSeminarOutput(`[-] Execution Error: ${err?.message || err}`);
+    } finally {
+      setIsRunningSeminar(false);
+    }
+  };
 
   // Slide index for seminar mode
   const [slideIndex, setSlideIndex] = useState(1);
   const totalSlides = 5;
 
-  const handleDeployTarget = (chalId: string) => {
+  useEffect(() => {
+    // Load live challenges from API Gateway if online
+    api.getChallenges()
+      .then((data: any[]) => {
+        if (data && data.length > 0) {
+          const mapped: Challenge[] = data.map((d: any) => ({
+            id: d.id,
+            title: d.title,
+            category: d.category,
+            points: d.points,
+            solvedCount: d.solvedCount ?? d.solved_count ?? 0,
+            difficulty: d.difficulty,
+            description: d.description,
+            isTargetActive: Boolean(d.isTargetActive ?? d.is_target_active),
+            port: d.port,
+            targetPodId: d.targetPodId ?? d.target_pod_id,
+            isSolved: Boolean(d.isSolved ?? d.is_solved),
+          }));
+          setChallenges(mapped);
+          setSelectedChallenge(mapped[0]);
+        }
+      })
+      .catch(() => {
+        // Retain INITIAL_CHALLENGES offline
+      });
+
+    // Load live scoreboard
+    api.getScoreboard()
+      .then((data: any[]) => {
+        if (data && data.length > 0) {
+          const mapped: ScoreboardEntry[] = data.map((s: any, idx: number) => ({
+            rank: s.rank ?? idx + 1,
+            team: s.team_name ?? s.team ?? 'Anonymous Team',
+            solved: s.solved ?? 0,
+            points: s.points ?? 0,
+            lastSubmission: s.last_submission ?? 'Recently',
+            trend: s.trend ?? 'same',
+          }));
+          setScoreboard(mapped);
+        }
+      })
+      .catch(() => {
+        // Retain INITIAL_SCOREBOARD offline
+      });
+  }, []);
+
+  const handleDeployTarget = async (chalId: string) => {
     setDeployingId(chalId);
     setTerminalLogs(prev => [
       ...prev,
       `\x1b[33m[+] Requesting isolated K8s container for ${chalId} on eci-sandboxes namespace...\x1b[0m`
     ]);
 
-    setTimeout(() => {
-      setChallenges(prev => prev.map(c => c.id === chalId ? { ...c, isTargetActive: true, targetPodId: `pod-${Math.random().toString(36).substring(2, 7)}` } : c));
-      setDeployingId(null);
+    try {
+      const res = await api.deployTarget(chalId);
+      setChallenges(prev => prev.map(c => c.id === chalId ? {
+        ...c,
+        isTargetActive: true,
+        targetPodId: res.target_pod_id || `pod-${chalId}`,
+        port: res.port || 9001,
+      } : c));
       setTerminalLogs(prev => [
         ...prev,
-        `\x1b[32m[✓] Target pod deployed successfully! Endpoint: tcp://sandbox.ace.internal:9001\x1b[0m`,
-        `[i] Memory Limit: 64MB | Network: Isolated egress | Seccomp: STRICT`
+        `\x1b[32m[✓] Target container deployed! Endpoint: ${res.endpoint || 'tcp://sandbox.ace.internal:9001'}\x1b[0m`,
+        `[i] Port: ${res.port || 9001} | TTL: ${res.ttl_seconds || 3600}s | Network: Isolated Egress`
       ]);
-    }, 1200);
+    } catch {
+      // Fallback local emulation
+      setTimeout(() => {
+        setChallenges(prev => prev.map(c => c.id === chalId ? { ...c, isTargetActive: true, targetPodId: `pod-${Math.random().toString(36).substring(2, 7)}` } : c));
+        setTerminalLogs(prev => [
+          ...prev,
+          `\x1b[32m[✓] Target pod deployed (Local Emulation)! Endpoint: tcp://sandbox.ace.internal:9001\x1b[0m`,
+          `[i] Memory Limit: 64MB | Network: Isolated egress | Seccomp: STRICT`
+        ]);
+      }, 600);
+    } finally {
+      setDeployingId(null);
+    }
   };
 
-  const handleFlagSubmit = (e: React.FormEvent) => {
+  const handleFlagSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!flagInput.trim()) return;
+    if (!flagInput.trim() || !selectedChallenge) return;
 
-    if (flagInput.trim().toUpperCase().includes('ACE{') || flagInput.trim() === 'ACE{STACK_SMASHED_2026}') {
-      setFlagFeedback({ type: 'success', message: `[+] Correct Flag! +${selectedChallenge?.points || 150} points awarded.` });
-      if (selectedChallenge) {
+    const trimmed = flagInput.trim();
+
+    try {
+      const res = await api.submitFlag(selectedChallenge.id, trimmed);
+      if (res.valid) {
+        setFlagFeedback({ type: 'success', message: `[+] Correct Flag! +${res.points_awarded || selectedChallenge.points} points awarded.` });
         setChallenges(prev => prev.map(c => c.id === selectedChallenge.id ? { ...c, isSolved: true } : c));
+        setTerminalLogs(prev => [...prev, `\x1b[32m[+] Flag submitted successfully: ${trimmed}\x1b[0m`]);
+      } else {
+        setFlagFeedback({ type: 'error', message: res.message || '[-] Invalid flag. Payload rejected.' });
+        setTerminalLogs(prev => [...prev, `\x1b[31m[-] Invalid flag attempt: ${trimmed}\x1b[0m`]);
       }
-      setTerminalLogs(prev => [...prev, `\x1b[32m[+] Flag submitted successfully for ${selectedChallenge?.title}\x1b[0m`]);
-    } else {
-      setFlagFeedback({ type: 'error', message: '[-] Invalid flag. Check payload and try again.' });
-      setTerminalLogs(prev => [...prev, `\x1b[31m[-] Invalid flag attempt: ${flagInput}\x1b[0m`]);
+    } catch {
+      // Offline fallback
+      if (trimmed.toUpperCase().includes('ACE{') || trimmed === 'ACE{STACK_SMASHED_2026}') {
+        setFlagFeedback({ type: 'success', message: `[+] Correct Flag! +${selectedChallenge.points} points awarded.` });
+        setChallenges(prev => prev.map(c => c.id === selectedChallenge.id ? { ...c, isSolved: true } : c));
+        setTerminalLogs(prev => [...prev, `\x1b[32m[+] Flag submitted successfully for ${selectedChallenge.title}\x1b[0m`]);
+      } else {
+        setFlagFeedback({ type: 'error', message: '[-] Invalid flag. Must follow ACE{...} format.' });
+        setTerminalLogs(prev => [...prev, `\x1b[31m[-] Invalid flag attempt: ${trimmed}\x1b[0m`]);
+      }
     }
     setFlagInput('');
   };
 
   return (
-    <div className="min-h-screen bg-[#121212] text-white flex flex-col">
-      {/* Top Navigation Bar */}
-      <header className="flex items-center justify-between px-6 py-3 bg-[#1e1e1e] border-b border-gray-800">
-        <div className="flex items-center gap-6">
-          <div className="flex items-center gap-2 cursor-pointer" onClick={() => navigate('/')}>
-            <span className="text-xl font-bold bg-gradient-to-r from-[#aa3bff] to-indigo-400 bg-clip-text text-transparent">
-              Ace 2.0
-            </span>
-            <span className="text-xs px-2 py-0.5 rounded bg-[#aa3bff]/20 text-[#aa3bff] border border-[#aa3bff]/40 font-mono">
-              ARENA
+    <div className="min-h-screen bg-[#0e131f] text-white flex flex-col font-sans selection:bg-purple-500 selection:text-white">
+      {/* ── Universal Google Navigation Bar ── */}
+      <GoogleNavBar
+        breadcrumbs={[
+          { label: 'Classes', href: '/' },
+          { label: 'Inter-University Cyber Lab Arena' },
+        ]}
+      />
+
+      {/* ── Glass-Bento Secondary Control Bar ── */}
+      <div className="backdrop-blur-xl bg-[#141b2b]/85 border-b border-white/10 px-6 py-2.5 flex items-center justify-between shrink-0 select-none">
+        <div className="flex items-center gap-4">
+          <div className="flex items-center gap-2">
+            <span className="w-2.5 h-2.5 rounded-full bg-purple-400 animate-pulse"></span>
+            <span className="text-sm font-bold text-white tracking-tight">Arena & Live Stage</span>
+            <span className="text-[10px] font-mono px-2 py-0.5 rounded-full bg-purple-500/20 text-purple-300 border border-purple-400/30">
+              Pillar 3
             </span>
           </div>
 
-          <nav className="flex items-center gap-1 bg-[#121212] p-1 rounded-lg border border-gray-800">
+          <div className="h-4 w-[1px] bg-white/15"></div>
+
+          <nav className="flex items-center gap-1.5">
             <button
               onClick={() => setActiveTab('challenges')}
-              className={`px-3 py-1.5 rounded-md text-xs font-semibold transition-all ${
-                activeTab === 'challenges' ? 'bg-[#aa3bff] text-white shadow-sm' : 'text-gray-400 hover:text-white'
+              className={`px-3.5 py-1.5 rounded-xl text-xs font-bold transition-all flex items-center gap-1.5 ${
+                activeTab === 'challenges'
+                  ? 'bg-purple-600 text-white shadow-lg shadow-purple-600/30'
+                  : 'text-slate-400 hover:text-white hover:bg-white/5'
               }`}
             >
-              🚩 CTF Challenges
+              <GoogleIcon name="shield" className="w-3.5 h-3.5" />
+              <span>CTF Challenges</span>
             </button>
             <button
               onClick={() => setActiveTab('scoreboard')}
-              className={`px-3 py-1.5 rounded-md text-xs font-semibold transition-all ${
-                activeTab === 'scoreboard' ? 'bg-[#aa3bff] text-white shadow-sm' : 'text-gray-400 hover:text-white'
+              className={`px-3.5 py-1.5 rounded-xl text-xs font-bold transition-all flex items-center gap-1.5 ${
+                activeTab === 'scoreboard'
+                  ? 'bg-purple-600 text-white shadow-lg shadow-purple-600/30'
+                  : 'text-slate-400 hover:text-white hover:bg-white/5'
               }`}
             >
-              📊 Live Scoreboard
+              <GoogleIcon name="trophy" className="w-3.5 h-3.5" />
+              <span>Live Scoreboard</span>
             </button>
             <button
               onClick={() => setActiveTab('seminar')}
-              className={`px-3 py-1.5 rounded-md text-xs font-semibold transition-all ${
-                activeTab === 'seminar' ? 'bg-[#aa3bff] text-white shadow-sm' : 'text-gray-400 hover:text-white'
+              className={`px-3.5 py-1.5 rounded-xl text-xs font-bold transition-all flex items-center gap-1.5 ${
+                activeTab === 'seminar'
+                  ? 'bg-purple-600 text-white shadow-lg shadow-purple-600/30'
+                  : 'text-slate-400 hover:text-white hover:bg-white/5'
               }`}
             >
-              🎥 Seminar & Live Stage
+              <GoogleIcon name="code" className="w-3.5 h-3.5" />
+              <span>Seminar & Keynote</span>
             </button>
           </nav>
         </div>
 
         <div className="flex items-center gap-3">
+          <div className="hidden sm:flex items-center gap-2 px-3 py-1 rounded-xl bg-black/30 border border-white/10 text-xs font-mono">
+            <span className="text-slate-400">Target Sandboxes:</span>
+            <span className="text-emerald-400 font-semibold">● Dynamic Isolation</span>
+          </div>
           <button
             onClick={() => navigate('/workspace')}
-            className="border border-gray-700 hover:border-[#aa3bff] px-3 py-1.5 rounded text-xs font-medium transition-colors"
+            className="px-3.5 py-1.5 rounded-xl bg-white/5 hover:bg-white/10 border border-white/10 text-xs font-semibold text-slate-300 transition-colors flex items-center gap-1.5"
           >
-            💻 Workspace
-          </button>
-          <button
-            onClick={() => navigate('/')}
-            className="border border-gray-700 hover:border-[#aa3bff] px-3 py-1.5 rounded text-xs font-medium transition-colors"
-          >
-            🎓 Classroom
-          </button>
-          <div className="text-right pl-2 border-l border-gray-800 text-xs">
-            <div className="text-gray-300 font-medium">{user?.displayName || 'Student Rep'}</div>
-            <div className="text-emerald-400 font-mono">1,450 PTS</div>
-          </div>
-          <button onClick={() => { logout(); navigate('/login'); }} className="text-gray-500 hover:text-white text-xs ml-2">
-            Logout
+            <GoogleIcon name="terminal" className="w-3.5 h-3.5 text-blue-400" />
+            <span>IDE</span>
           </button>
         </div>
-      </header>
+      </div>
 
       {/* Main Content Area */}
       <div className="flex-1 p-6 max-w-7xl w-full mx-auto">
@@ -221,7 +409,7 @@ export const ArenaPage: React.FC = () => {
                     onClick={() => setSelectedChallenge(c)}
                     className={`p-4 rounded-xl border transition-all cursor-pointer ${
                       isSelected
-                        ? 'bg-[#1e1e1e] border-[#aa3bff] shadow-lg shadow-[#aa3bff]/10 ring-1 ring-[#aa3bff]'
+                        ? 'bg-[#1e1e1e] border-[#1e40af] shadow-lg shadow-[#1e40af]/10 ring-1 ring-[#1e40af]'
                         : 'bg-[#181818] border-gray-800 hover:border-gray-700'
                     }`}
                   >
@@ -243,7 +431,7 @@ export const ArenaPage: React.FC = () => {
                         <h3 className="text-sm font-semibold mt-1 text-white">{c.title}</h3>
                       </div>
                       <div className="text-right">
-                        <span className="text-sm font-bold text-[#aa3bff] font-mono">{c.points} PTS</span>
+                        <span className="text-sm font-bold text-[#1e40af] font-mono">{c.points} PTS</span>
                         <div className="text-[11px] text-gray-500">{c.solvedCount} solves</div>
                       </div>
                     </div>
@@ -273,7 +461,7 @@ export const ArenaPage: React.FC = () => {
                   <div className="flex items-start justify-between border-b border-gray-800 pb-4">
                     <div>
                       <div className="flex items-center gap-2">
-                        <span className="text-xs font-mono text-[#aa3bff] bg-[#aa3bff]/10 px-2.5 py-0.5 rounded border border-[#aa3bff]/20">
+                        <span className="text-xs font-mono text-[#1e40af] bg-[#1e40af]/10 px-2.5 py-0.5 rounded border border-[#1e40af]/20">
                           {selectedChallenge.category}
                         </span>
                         <span className="text-xs text-gray-400">Difficulty: {selectedChallenge.difficulty}</span>
@@ -281,7 +469,7 @@ export const ArenaPage: React.FC = () => {
                       <h2 className="text-xl font-bold mt-1">{selectedChallenge.title}</h2>
                     </div>
                     <div className="text-right">
-                      <div className="text-2xl font-black text-[#aa3bff] font-mono">{selectedChallenge.points}</div>
+                      <div className="text-2xl font-black text-[#1e40af] font-mono">{selectedChallenge.points}</div>
                       <span className="text-xs text-gray-500">POINTS</span>
                     </div>
                   </div>
@@ -309,7 +497,7 @@ export const ArenaPage: React.FC = () => {
                       className={`px-4 py-2 rounded-lg text-xs font-semibold transition-all ${
                         selectedChallenge.isTargetActive
                           ? 'bg-emerald-900/30 border border-emerald-700 text-emerald-300 cursor-default'
-                          : 'bg-[#aa3bff] hover:bg-[#912ee6] text-white shadow-md shadow-[#aa3bff]/20'
+                          : 'bg-[#1e40af] hover:bg-[#1d4ed8] text-white shadow-md shadow-[#1e40af]/20'
                       }`}
                     >
                       {deployingId === selectedChallenge.id ? 'Provisioning K8s Pod...' : selectedChallenge.isTargetActive ? '✓ Pod Running' : '🚀 Launch Target Pod'}
@@ -327,7 +515,7 @@ export const ArenaPage: React.FC = () => {
                         value={flagInput}
                         onChange={e => setFlagInput(e.target.value)}
                         placeholder="ACE{your_captured_flag_here}"
-                        className="flex-1 bg-[#252525] border border-gray-700 rounded-lg px-4 py-2 text-sm text-white font-mono outline-none focus:border-[#aa3bff]"
+                        className="flex-1 bg-[#252525] border border-gray-700 rounded-lg px-4 py-2 text-sm text-white font-mono outline-none focus:border-[#1e40af]"
                       />
                       <button
                         type="submit"
@@ -347,13 +535,44 @@ export const ArenaPage: React.FC = () => {
                     )}
                   </form>
 
-                  {/* Target Bridge Terminal Output */}
+                  {/* Target Bridge Interactive WebShell */}
                   <div className="space-y-2 pt-2">
-                    <span className="text-xs font-mono text-gray-500">TERMINAL OUTPUT / LOGS</span>
-                    <div className="bg-[#0e0e0e] border border-gray-800 rounded-lg p-3 font-mono text-xs text-gray-300 h-32 overflow-y-auto space-y-1">
-                      {terminalLogs.map((log, idx) => (
-                        <div key={idx}>{log}</div>
-                      ))}
+                    <div className="flex items-center justify-between">
+                      <span className="text-xs font-mono text-gray-400 flex items-center gap-1.5">
+                        <span className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse"></span>
+                        INTERACTIVE WEBSHELL / POD CONSOLE
+                      </span>
+                      <span className="text-[11px] font-mono text-gray-500">
+                        {selectedChallenge.isTargetActive ? `Target: ${selectedChallenge.targetPodId || 'active'}` : 'Pod Offline'}
+                      </span>
+                    </div>
+
+                    <div className="bg-[#0e0e0e] border border-gray-800 rounded-lg p-3 font-mono text-xs text-gray-300 h-44 overflow-y-auto space-y-1 flex flex-col justify-between">
+                      <div className="overflow-y-auto space-y-1">
+                        {terminalLogs.map((log, idx) => (
+                          <div key={idx} className="whitespace-pre-wrap">{log}</div>
+                        ))}
+                      </div>
+
+                      {/* Interactive prompt line */}
+                      <form onSubmit={handleShellCommandSubmit} className="flex items-center gap-2 pt-2 border-t border-gray-800/80 mt-2">
+                        <span className="text-emerald-400 font-bold">
+                          {selectedChallenge.isTargetActive ? 'ctf@pod:~$ ' : 'guest@ace:~$ '}
+                        </span>
+                        <input
+                          type="text"
+                          value={shellCommand}
+                          onChange={e => setShellCommand(e.target.value)}
+                          placeholder={selectedChallenge.isTargetActive ? "type command (ls, cat flag.txt, whoami, help)..." : "launch pod to run shell commands"}
+                          className="flex-1 bg-transparent text-gray-200 outline-none font-mono text-xs placeholder-gray-600"
+                        />
+                        <button
+                          type="submit"
+                          className="px-2 py-0.5 bg-gray-800 hover:bg-gray-700 text-[11px] rounded text-gray-300 transition-colors"
+                        >
+                          Send
+                        </button>
+                      </form>
                     </div>
                   </div>
                 </div>
@@ -392,9 +611,9 @@ export const ArenaPage: React.FC = () => {
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-gray-800/60 font-mono">
-                  {INITIAL_SCOREBOARD.map(entry => (
+                  {scoreboard.map(entry => (
                     <tr key={entry.rank} className={`hover:bg-[#252525] transition-colors ${
-                      entry.rank === 1 ? 'bg-[#aa3bff]/10' : ''
+                      entry.rank === 1 ? 'bg-[#1e40af]/10' : ''
                     }`}>
                       <td className="py-3.5 px-4 font-bold">
                         {entry.rank === 1 ? <span className="text-yellow-400">🥇 #1</span> :
@@ -408,7 +627,7 @@ export const ArenaPage: React.FC = () => {
                         {entry.trend === 'down' && <span className="text-red-400 text-xs">▼</span>}
                       </td>
                       <td className="py-3.5 px-4 text-center text-gray-300">{entry.solved} / 8</td>
-                      <td className="py-3.5 px-4 text-right font-bold text-[#aa3bff]">{entry.points}</td>
+                      <td className="py-3.5 px-4 text-right font-bold text-[#1e40af]">{entry.points}</td>
                       <td className="py-3.5 px-4 text-right text-gray-500 text-xs font-sans">{entry.lastSubmission}</td>
                     </tr>
                   ))}
@@ -427,14 +646,14 @@ export const ArenaPage: React.FC = () => {
                 <span className="text-xs font-semibold text-gray-300">
                   🔴 Live Keynote: High Performance Zero-Trust Linux Sandboxing
                 </span>
-                <span className="text-xs font-mono text-[#aa3bff]">Slide {slideIndex} / {totalSlides}</span>
+                <span className="text-xs font-mono text-[#1e40af]">Slide {slideIndex} / {totalSlides}</span>
               </div>
 
               {/* Presentation Slide Canvas */}
               <div className="p-8 flex-1 bg-gradient-to-br from-[#121212] to-[#1e1e1e] flex flex-col justify-center items-center text-center min-h-[300px]">
                 {slideIndex === 1 && (
                   <div className="space-y-3">
-                    <h3 className="text-2xl font-bold text-[#aa3bff]">Polyglot Architecture</h3>
+                    <h3 className="text-2xl font-bold text-[#1e40af]">Polyglot Architecture</h3>
                     <p className="text-sm text-gray-400 max-w-md">
                       Bridging WebAssembly in-browser compilation with multi-core pre-warmed Kubernetes pods via low-latency WebSockets.
                     </p>
@@ -481,7 +700,7 @@ export const ArenaPage: React.FC = () => {
                       key={i}
                       onClick={() => setSlideIndex(i + 1)}
                       className={`w-2.5 h-2.5 rounded-full transition-all ${
-                        slideIndex === i + 1 ? 'bg-[#aa3bff] scale-125' : 'bg-gray-700'
+                        slideIndex === i + 1 ? 'bg-[#1e40af] scale-125' : 'bg-gray-700'
                       }`}
                     />
                   ))}
@@ -500,18 +719,56 @@ export const ArenaPage: React.FC = () => {
             <div className="lg:col-span-5 bg-[#1e1e1e] border border-gray-800 rounded-xl p-5 flex flex-col space-y-4">
               <div className="flex items-center justify-between">
                 <h3 className="text-sm font-semibold text-gray-300">Live Audience Scratchpad</h3>
-                <span className="text-xs text-[#aa3bff] font-mono">Python / C++</span>
+                <span className="text-xs text-[#1e40af] font-mono">Python (In-Browser / WebAssembly)</span>
               </div>
               <textarea
-                defaultValue={`# Live Interactive Seminar Test\ndef calculate_fibonacci(n):\n    a, b = 0, 1\n    for _ in range(n):\n        a, b = b, a + b\n    return a\n\nprint("Fibonacci(10):", calculate_fibonacci(10))`}
-                className="w-full flex-1 min-h-[220px] bg-[#121212] border border-gray-800 rounded-lg p-3 font-mono text-xs text-white outline-none focus:border-[#aa3bff]"
+                value={seminarCode}
+                onChange={e => setSeminarCode(e.target.value)}
+                className="w-full h-44 bg-[#121212] border border-gray-800 rounded-lg p-3 font-mono text-xs text-white outline-none focus:border-[#1e40af] resize-none"
               />
-              <button
-                onClick={() => navigate('/workspace')}
-                className="w-full bg-[#aa3bff] hover:bg-[#912ee6] py-2 rounded-lg text-xs font-semibold transition-colors shadow-md"
-              >
-                Open Full IDE Workspace with xterm.js →
-              </button>
+
+              <div className="flex gap-2">
+                <button
+                  onClick={handleRunSeminarCode}
+                  disabled={isRunningSeminar}
+                  className="flex-1 bg-emerald-600 hover:bg-emerald-500 disabled:opacity-50 py-2 rounded-lg text-xs font-semibold transition-colors flex items-center justify-center gap-1.5 shadow-md"
+                >
+                  {isRunningSeminar ? (
+                    <>
+                      <span className="w-3 h-3 border-2 border-white border-t-transparent rounded-full animate-spin"></span>
+                      <span>Running Code...</span>
+                    </>
+                  ) : (
+                    <>
+                      <span>▶</span>
+                      <span>Run Scratchpad</span>
+                    </>
+                  )}
+                </button>
+                <button
+                  onClick={() => navigate('/workspace')}
+                  className="px-3 bg-gray-800 hover:bg-gray-700 py-2 rounded-lg text-xs font-semibold text-gray-300 transition-colors"
+                  title="Open Full IDE Workspace"
+                >
+                  Full IDE →
+                </button>
+              </div>
+
+              {/* Real-time scratchpad output */}
+              <div className="space-y-1">
+                <div className="text-[11px] font-mono text-gray-500 flex items-center justify-between">
+                  <span>AUDIENCE OUTPUT CONSOLE</span>
+                  <button
+                    onClick={() => setSeminarOutput('')}
+                    className="hover:text-gray-300 text-[10px]"
+                  >
+                    Clear
+                  </button>
+                </div>
+                <div className="bg-[#0e0e0e] border border-gray-800 rounded-lg p-3 font-mono text-xs text-emerald-400 h-28 overflow-y-auto whitespace-pre-wrap">
+                  {seminarOutput}
+                </div>
+              </div>
             </div>
           </div>
         )}

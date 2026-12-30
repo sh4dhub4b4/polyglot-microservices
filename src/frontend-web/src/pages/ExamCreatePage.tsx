@@ -94,7 +94,7 @@ export const ExamCreatePage: React.FC = () => {
             <button onClick={() => navigate('/exams')} className="text-gray-400 hover:text-white text-sm">
               ← Exams
             </button>
-            <h1 className="text-xl font-bold text-[#aa3bff]">Add Questions</h1>
+            <h1 className="text-xl font-bold text-[#1e40af]">Add Questions</h1>
           </div>
           <button
             onClick={() => navigate('/exams')}
@@ -123,7 +123,7 @@ export const ExamCreatePage: React.FC = () => {
             <div className="grid grid-cols-2 gap-3">
               <input value={qMarks} onChange={e => setQMarks(e.target.value)} placeholder="Max marks" type="number"
                 className="bg-[#2d2d2d] border border-gray-700 rounded px-3 py-1.5 text-sm text-white outline-none" />
-              <button onClick={handleAddQuestion} className="bg-[#aa3bff] hover:bg-[#912ee6] rounded text-sm font-semibold transition-colors">
+              <button onClick={handleAddQuestion} className="bg-[#1e40af] hover:bg-[#1d4ed8] rounded text-sm font-semibold transition-colors">
                 Add Question
               </button>
             </div>
@@ -157,7 +157,7 @@ export const ExamCreatePage: React.FC = () => {
           <button onClick={() => navigate('/exams')} className="text-gray-400 hover:text-white text-sm">
             ← Exams
           </button>
-          <h1 className="text-xl font-bold text-[#aa3bff]">Create Exam</h1>
+          <h1 className="text-xl font-bold text-[#1e40af]">Create Exam</h1>
         </div>
       </header>
       <div className="p-6 max-w-2xl mx-auto space-y-4">
@@ -187,7 +187,7 @@ export const ExamCreatePage: React.FC = () => {
           <input value={maxAttempts} onChange={e => setMaxAttempts(e.target.value)} placeholder="Max attempts" type="number"
             className="w-full bg-[#2d2d2d] border border-gray-700 rounded px-3 py-1.5 text-sm text-white outline-none" />
           <button onClick={handleCreate}
-            className="w-full bg-[#aa3bff] hover:bg-[#912ee6] py-2 rounded text-sm font-semibold transition-colors">
+            className="w-full bg-[#1e40af] hover:bg-[#1d4ed8] py-2 rounded text-sm font-semibold transition-colors">
             Create Exam
           </button>
         </div>

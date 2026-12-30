@@ -48,7 +48,7 @@ export const CatalogPage: React.FC = () => {
       <header className="flex items-center justify-between px-6 py-3 bg-[#1e1e1e] border-b border-gray-800">
         <div className="flex items-center gap-4">
           <button onClick={() => navigate('/')} className="text-gray-400 hover:text-white">&larr; Dashboard</button>
-          <h1 className="text-xl font-bold text-[#aa3bff]">Course Catalog</h1>
+          <h1 className="text-xl font-bold text-[#1e40af]">Course Catalog</h1>
         </div>
       </header>
 
@@ -58,7 +58,7 @@ export const CatalogPage: React.FC = () => {
         <div className="flex items-center justify-between">
           <p className="text-sm text-gray-400">{catalog.length} courses</p>
           {isFaculty && (
-            <button onClick={() => setShowForm(!showForm)} className="text-sm text-[#aa3bff] hover:underline">
+            <button onClick={() => setShowForm(!showForm)} className="text-sm text-[#1e40af] hover:underline">
               {showForm ? 'Cancel' : '+ Add Course'}
             </button>
           )}
@@ -79,7 +79,7 @@ export const CatalogPage: React.FC = () => {
             <textarea value={description} onChange={e => setDescription(e.target.value)} placeholder="Description" className="w-full bg-[#2d2d2d] border border-gray-700 rounded px-3 py-1.5 text-sm text-white outline-none min-h-[60px]" />
             <textarea value={outcomes} onChange={e => setOutcomes(e.target.value)} placeholder="Learning outcomes (one per line)" className="w-full bg-[#2d2d2d] border border-gray-700 rounded px-3 py-1.5 text-sm text-white outline-none min-h-[60px]" />
             <textarea value={syllabus} onChange={e => setSyllabus(e.target.value)} placeholder="Syllabus" className="w-full bg-[#2d2d2d] border border-gray-700 rounded px-3 py-1.5 text-sm text-white outline-none min-h-[80px]" />
-            <button onClick={handleCreate} className="bg-[#aa3bff] hover:bg-[#912ee6] px-4 py-1.5 rounded text-sm font-semibold">Create</button>
+            <button onClick={handleCreate} className="bg-[#1e40af] hover:bg-[#1d4ed8] px-4 py-1.5 rounded text-sm font-semibold">Create</button>
           </div>
         )}
 
@@ -99,7 +99,7 @@ export const CatalogPage: React.FC = () => {
                 className="w-full flex items-center justify-between px-4 py-3 hover:bg-[#252525] transition-colors text-left"
               >
                 <div className="flex items-center gap-3">
-                  <span className="text-[#aa3bff] font-mono text-sm">{entry.code}</span>
+                  <span className="text-[#1e40af] font-mono text-sm">{entry.code}</span>
                   <span className="font-medium">{entry.title}</span>
                   <span className="text-xs text-gray-500">{entry.credits} cr</span>
                 </div>

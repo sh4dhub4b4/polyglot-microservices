@@ -1,0 +1,46 @@
+groups:
+  - name: academic_cloud_slo_alerts
+    rules:
+      # SLO Alert: Pre-warmed sandbox pool starvation
+      - alert: PrewarmedPodPoolExhaustion
+        expr: polyglot_available_pods{namespace="eci-sandboxes"} < 5
+        for: 1m
+        labels:
+          severity: critical
+          tier: infrastructure
+        annotations:
+          summary: "Pre-warmed sandbox pod pool is nearly exhausted"
+          description: "Available sandbox pods is below 5 for over 1 minute. Students may experience queue latency."
+
+      # SLO Alert: Grader timeout rate spike (> 5% timeouts over 5m)
+      - alert: HighGraderTimeoutRate
+        expr: rate(polyglot_grader_duration_seconds_count{status="timeout"}[5m]) / rate(polyglot_grader_duration_seconds_count[5m]) > 0.05
+        for: 2m
+        labels:
+          severity: warning
+          tier: application
+        annotations:
+          summary: "High submission timeout rate detected"
+          description: "Over 5% of student submissions are encountering execution timeouts."
+
+      # Financial Alert: Tenant credit pool depletion
+      - alert: TenantCreditDepleted
+        expr: polyglot_tenant_credits_remaining <= 0
+        for: 1m
+        labels:
+          severity: warning
+          tier: financial
+        annotations:
+          summary: "Tenant compute credits depleted"
+          description: "Tenant compute credits reached 0. Client-side Pyodide WASM fallback activated."
+
+      # Exam Security Alert: Unusual spike in anti-cheat blur strikes
+      - alert: ExamAntiCheatStrikeSpike
+        expr: rate(polyglot_exam_blur_strikes_total[2m]) > 10
+        for: 1m
+        labels:
+          severity: warning
+          tier: security
+        annotations:
+          summary: "High volume of proctored exam blur/tab-switch strikes"
+          description: "Over 10 anti-cheat window focus blur events detected per minute in active exam."

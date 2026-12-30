@@ -81,11 +81,20 @@ export const CourseModulesPage: React.FC = () => {
   };
 
   const handleMove = async (m: any, direction: -1 | 1) => {
-    const newOrder = (m.sort_order || 0) + direction;
-    if (newOrder < 0) return;
+    const newOrder = Math.max(0, (m.sort_order || 0) + direction);
     try {
       await api.updateModule(courseId, m.id, { sort_order: newOrder });
       loadModules();
+    } catch (err: any) {
+      setError(err.message);
+    }
+  };
+
+  const handleTogglePublish = async (m: any) => {
+    const currentPublished = Boolean(m.is_published ?? m.published ?? true);
+    try {
+      await api.updateModule(courseId, m.id, { is_published: !currentPublished });
+      setModules(prev => prev.map(mod => mod.id === m.id ? { ...mod, is_published: !currentPublished, published: !currentPublished } : mod));
     } catch (err: any) {
       setError(err.message);
     }
@@ -97,20 +106,34 @@ export const CourseModulesPage: React.FC = () => {
 
   const renderModule = (m: any, depth: number = 0) => {
     const kids = childrenOf(m.id);
+    const isPublished = Boolean(m.is_published ?? m.published ?? true);
     return (
       <React.Fragment key={m.id}>
-        <div className={`bg-[#1e1e1e] border border-gray-800 rounded-lg px-4 py-3 flex items-center justify-between`} style={{ marginLeft: depth * 24 }}>
+        <div className={`bg-[#1e1e1e] border border-gray-800 rounded-lg px-4 py-3 flex items-center justify-between shadow-sm hover:border-gray-700 transition-colors`} style={{ marginLeft: depth * 24 }}>
           <div>
-            <span className="font-medium">{m.title}</span>
-            <span className="ml-2 text-xs px-2 py-0.5 rounded bg-[#2d2d2d] text-gray-400">{m.content_type}</span>
-            <span className="ml-2 text-xs text-gray-600">#{m.sort_order}</span>
-            {m.description && <p className="text-xs text-gray-500 mt-1">{m.description}</p>}
+            <div className="flex items-center gap-2">
+              <span className="font-semibold text-white">{m.title}</span>
+              <span className="text-xs px-2 py-0.5 rounded bg-[#2d2d2d] text-gray-400 capitalize">{m.content_type || 'lesson'}</span>
+              <span className="text-xs text-gray-500 font-mono">Rank #{m.sort_order}</span>
+              <button
+                onClick={() => handleTogglePublish(m)}
+                className={`text-[11px] px-2 py-0.5 rounded font-semibold border transition-all ${
+                  isPublished
+                    ? 'bg-emerald-950/40 border-emerald-700 text-emerald-400 hover:bg-emerald-900/40'
+                    : 'bg-yellow-950/40 border-yellow-700 text-yellow-400 hover:bg-yellow-900/40'
+                }`}
+                title="Click to toggle publish status"
+              >
+                {isPublished ? '● Published' : '○ Draft'}
+              </button>
+            </div>
+            {m.description && <p className="text-xs text-gray-400 mt-1">{m.description}</p>}
           </div>
           <div className="flex items-center gap-2">
-            <button onClick={() => handleMove(m, -1)} className="text-xs text-gray-500 hover:text-white" title="Move up">&#9650;</button>
-            <button onClick={() => handleMove(m, 1)} className="text-xs text-gray-500 hover:text-white" title="Move down">&#9660;</button>
-            <button onClick={() => handleEdit(m)} className="text-xs text-[#aa3bff] hover:underline">Edit</button>
-            <button onClick={() => handleDelete(m.id)} className="text-xs text-red-400 hover:underline">Delete</button>
+            <button onClick={() => handleMove(m, -1)} className="px-2 py-1 bg-gray-800 hover:bg-gray-700 text-xs text-gray-300 rounded" title="Move up">▲</button>
+            <button onClick={() => handleMove(m, 1)} className="px-2 py-1 bg-gray-800 hover:bg-gray-700 text-xs text-gray-300 rounded" title="Move down">▼</button>
+            <button onClick={() => handleEdit(m)} className="px-2.5 py-1 bg-gray-800 hover:bg-gray-700 text-xs text-[#1e40af] font-semibold rounded">Edit</button>
+            <button onClick={() => handleDelete(m.id)} className="px-2.5 py-1 bg-red-950/40 hover:bg-red-900/40 text-xs text-red-400 font-semibold rounded border border-red-900/60">Delete</button>
           </div>
         </div>
         {kids.map(kid => renderModule(kid, depth + 1))}
@@ -123,7 +146,7 @@ export const CourseModulesPage: React.FC = () => {
       <header className="flex items-center justify-between px-6 py-3 bg-[#1e1e1e] border-b border-gray-800">
         <div className="flex items-center gap-4">
           <button onClick={() => navigate(`/teacher/courses/${courseId}`)} className="text-gray-400 hover:text-white">&larr;</button>
-          <h1 className="text-xl font-bold text-[#aa3bff]">Course Modules</h1>
+          <h1 className="text-xl font-bold text-[#1e40af]">Course Modules</h1>
           <span className="text-sm text-gray-500">{modules.length} modules</span>
         </div>
       </header>
@@ -132,7 +155,7 @@ export const CourseModulesPage: React.FC = () => {
         {error && <div className="bg-red-900/30 border border-red-700 text-red-300 px-4 py-2 rounded text-sm">{error}</div>}
 
         <div className="flex items-center justify-end">
-          <button onClick={() => { setShowForm(!showForm); setEditingId(null); setMTitle(''); setMDesc(''); setMContentType('lesson'); setMSortOrder('0'); setMParentId(''); }} className="text-sm text-[#aa3bff] hover:underline">
+          <button onClick={() => { setShowForm(!showForm); setEditingId(null); setMTitle(''); setMDesc(''); setMContentType('lesson'); setMSortOrder('0'); setMParentId(''); }} className="text-sm text-[#1e40af] hover:underline">
             {showForm ? 'Cancel' : '+ New Module'}
           </button>
         </div>
@@ -167,7 +190,7 @@ export const CourseModulesPage: React.FC = () => {
                   className="w-full bg-[#2d2d2d] border border-gray-700 rounded px-3 py-1.5 text-sm text-white outline-none" />
               </div>
             </div>
-            <button onClick={handleSubmit} className="bg-[#aa3bff] hover:bg-[#912ee6] px-4 py-1.5 rounded text-sm font-semibold">
+            <button onClick={handleSubmit} className="bg-[#1e40af] hover:bg-[#1d4ed8] px-4 py-1.5 rounded text-sm font-semibold">
               {editingId ? 'Update' : 'Create'}
             </button>
           </div>

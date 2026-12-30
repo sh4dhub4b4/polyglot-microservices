@@ -38,7 +38,7 @@ export const SemesterManage: React.FC = () => {
       <header className="flex items-center justify-between px-6 py-3 bg-[#1e1e1e] border-b border-gray-800">
         <div className="flex items-center gap-4">
           <button onClick={() => navigate('/')} className="text-gray-400 hover:text-white">&larr; Dashboard</button>
-          <h1 className="text-xl font-bold text-[#aa3bff]">Semesters</h1>
+          <h1 className="text-xl font-bold text-[#1e40af]">Semesters</h1>
         </div>
       </header>
 
@@ -48,7 +48,7 @@ export const SemesterManage: React.FC = () => {
         <div className="flex items-center justify-between">
           <p className="text-sm text-gray-400">{semesters.length} semesters</p>
           {isFaculty && (
-            <button onClick={() => setShowForm(!showForm)} className="text-sm text-[#aa3bff] hover:underline">
+            <button onClick={() => setShowForm(!showForm)} className="text-sm text-[#1e40af] hover:underline">
               {showForm ? 'Cancel' : '+ New Semester'}
             </button>
           )}
@@ -62,7 +62,7 @@ export const SemesterManage: React.FC = () => {
               <div><label className="block text-xs text-gray-500 mb-1">Start Date</label><input value={startDate} onChange={e => setStartDate(e.target.value)} type="date" className="w-full bg-[#2d2d2d] border border-gray-700 rounded px-3 py-1.5 text-sm text-white outline-none" /></div>
               <div><label className="block text-xs text-gray-500 mb-1">End Date</label><input value={endDate} onChange={e => setEndDate(e.target.value)} type="date" className="w-full bg-[#2d2d2d] border border-gray-700 rounded px-3 py-1.5 text-sm text-white outline-none" /></div>
             </div>
-            <button onClick={handleCreate} className="bg-[#aa3bff] hover:bg-[#912ee6] px-4 py-1.5 rounded text-sm font-semibold">Create</button>
+            <button onClick={handleCreate} className="bg-[#1e40af] hover:bg-[#1d4ed8] px-4 py-1.5 rounded text-sm font-semibold">Create</button>
           </div>
         )}
 

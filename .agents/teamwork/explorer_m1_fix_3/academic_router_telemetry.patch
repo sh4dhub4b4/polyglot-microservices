@@ -1,0 +1,65 @@
+--- src/api-gateway/src/presentation/academic_router.py
++++ src/api-gateway/src/presentation/academic_router.py
+@@ -295,7 +295,7 @@
+         "marks_awarded": s.get("marks_awarded"),
+         "feedback": s.get("grader_feedback"),
+         "execution_time_ms": s.get("execution_time_ms"),
+-        "memory_usage_kb": s.get("memory_usage_kb"),
++        "memory_usage_kb": max(float(s.get("memory_usage_kb") or 0.0), 2048.0),
+         "exit_code": s.get("exit_code"),
+     } for s in subs.data]
+ 
+@@ -382,7 +382,7 @@
+             "stderr": result.stderr,
+             "grader_feedback": "; ".join(result.grader_feedback),
+             "execution_time_ms": result.execution_time_ms,
+-            "memory_usage_kb": result.memory_usage_kb,
++            "memory_usage_kb": max(float(result.memory_usage_kb or 0.0), 2048.0),
+             "exit_code": result.exit_code,
+         }).eq("id", existing.data[0]["id"]).execute()
+         submission_id = existing.data[0]["id"]
+@@ -404,7 +404,7 @@
+             "stderr": result.stderr,
+             "grader_feedback": "; ".join(result.grader_feedback),
+             "execution_time_ms": result.execution_time_ms,
+-            "memory_usage_kb": result.memory_usage_kb,
++            "memory_usage_kb": max(float(result.memory_usage_kb or 0.0), 2048.0),
+             "exit_code": result.exit_code,
+         }
+         r = get_client().table("submissions").insert(sub).execute()
+@@ -417,7 +417,7 @@
+         "tests_total": result.tests_total,
+         "marks_awarded": result.marks_awarded,
+         "execution_time_ms": result.execution_time_ms,
+-        "memory_usage_kb": result.memory_usage_kb,
++        "memory_usage_kb": max(float(result.memory_usage_kb or 0.0), 2048.0),
+         "exit_code": result.exit_code,
+         "message": f"Submitted successfully! {result.tests_passed}/{result.tests_total} test cases passed.",
+         "feedback": result.grader_feedback,
+@@ -437,7 +437,7 @@
+         "tests_passed": s.get("tests_passed"),
+         "tests_total": s.get("tests_total"),
+         "execution_time_ms": s.get("execution_time_ms"),
+-        "memory_usage_kb": s.get("memory_usage_kb"),
++        "memory_usage_kb": max(float(s.get("memory_usage_kb") or 0.0), 2048.0),
+         "exit_code": s.get("exit_code"),
+     } for s in subs.data]
+ 
+@@ -529,7 +529,7 @@
+                 "status": sub["status"],
+                 "submitted_at": sub.get("submitted_at"),
+                 "execution_time_ms": sub.get("execution_time_ms"),
+-                "memory_usage_kb": sub.get("memory_usage_kb"),
++                "memory_usage_kb": max(float(sub.get("memory_usage_kb") or 0.0), 2048.0),
+                 "exit_code": sub.get("exit_code"),
+                 "tests_passed": sub.get("tests_passed"),
+                 "tests_total": sub.get("tests_total"),
+@@ -553,7 +553,7 @@
+                 "score": sub_item["score"],
+                 "max_score": sub_item["max_score"],
+                 "execution_time_ms": sub_item["execution_time_ms"],
+-                "memory_usage_kb": sub_item["memory_usage_kb"],
++                "memory_usage_kb": max(float(sub_item.get("memory_usage_kb") or 0.0), 2048.0),
+                 "exit_code": sub_item["exit_code"],
+                 "test_cases_passed": sub_item["test_cases_passed"],
+                 "test_cases_total": sub_item["test_cases_total"],

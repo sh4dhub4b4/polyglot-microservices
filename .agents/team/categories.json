@@ -1,0 +1,259 @@
+{
+  "categories": {
+    "core-system": {
+      "label": "Core System Architecture",
+      "description": "Infrastructure, database, auth, API gateway, Docker/K8s, CI/CD, security, billing, compute credits",
+      "srs_sections": [
+        "2. System Architecture",
+        "3. Interface Requirements",
+        "4. Security Requirements",
+        "5. Performance & Scalability"
+      ],
+      "prd_sections": [
+        "5.1 Multi-Tenancy & Auth",
+        "6. Non-Functional Requirements"
+      ],
+      "brs_sections": [
+        "Zero-Trust Security",
+        "Massive Scalability",
+        "Cost-Effective Operations"
+      ],
+      "codebase_domains": [
+        "src/api-gateway/src/infrastructure/",
+        "src/api-gateway/src/presentation/auth_router.py",
+        "compose/",
+        "Dockerfile",
+        ".github/workflows/",
+        "src/cpp-processing-engine/",
+        "src/environment-orchestrator/",
+        "alembic/"
+      ]
+    },
+    "event-section": {
+      "label": "Real-Time & Event System",
+      "description": "WebSocket endpoints, live code execution streaming, interactive terminals, notification delivery, real-time collaboration",
+      "srs_sections": [
+        "3. Interface Requirements (WebSocket)"
+      ],
+      "prd_sections": [
+        "5.2 Interactive Coding Workspace",
+        "5.3 Code Execution Engine"
+      ],
+      "brs_sections": [
+        "Interactive Code Execution",
+        "Dynamic Environment Provisioning"
+      ],
+      "codebase_domains": [
+        "src/api-gateway/src/presentation/execution_ws.py",
+        "src/api-gateway/src/use_cases/grader_service.py",
+        "src/frontend-web/src/components/ide/",
+        "xterm.js integration",
+        "WebSocket client/server",
+        "Monaco Editor integration"
+      ]
+    },
+    "academic-section": {
+      "label": "Academic & Learning System",
+      "description": "Course catalog, semesters, enrollments, assignments, grading, gradebook, assessments, announcements, analytics, AI tutoring",
+      "srs_sections": [
+        "Classroom Management"
+      ],
+      "prd_sections": [
+        "5.4 Analytics & Progress Tracking"
+      ],
+      "brs_sections": [
+        "Classroom Management",
+        "Universal Curriculum Support"
+      ],
+      "codebase_domains": [
+        "src/api-gateway/src/presentation/academic_router.py",
+        "src/api-gateway/src/presentation/teacher_router.py",
+        "src/api-gateway/src/presentation/routers.py",
+        "src/api-gateway/src/infrastructure/orm_models.py (academic models)",
+        "src/frontend-web/src/pages/CatalogPage.tsx",
+        "src/frontend-web/src/pages/SemesterManage.tsx",
+        "src/frontend-web/src/pages/GradebookPage.tsx",
+        "src/frontend-web/src/pages/AdminDashboard.tsx",
+        "Assessment engine",
+        "Gradebook aggregation",
+        "Analytics endpoints"
+      ]
+    },
+    "workplace-section": {
+      "label": "Workplace & Process",
+      "description": "Sprint planning, task assignment, code review, documentation, onboarding, hiring, process improvement, team metrics",
+      "srs_sections": [],
+      "prd_sections": [],
+      "brs_sections": [],
+      "codebase_domains": [
+        ".agents/team/",
+        "docs/",
+        "README.md files",
+        "Sprint board",
+        "Work logs",
+        "Architecture Decision Records",
+        "Onboarding guides"
+      ]
+    }
+  },
+  "role_assignments": {
+    "ceo": {
+      "primary": "workplace-section",
+      "secondary": [
+        "core-system"
+      ],
+      "rationale": "Sets company strategy, approves budgets for infra and team. Reviews core architecture decisions via CTO."
+    },
+    "cto": {
+      "primary": "core-system",
+      "secondary": [
+        "event-section",
+        "workplace-section"
+      ],
+      "rationale": "Owns architecture, security, and tech stack. Reviews WebSocket/execution design. Mentors leads (workplace)."
+    },
+    "engineering-manager": {
+      "primary": "workplace-section",
+      "secondary": [
+        "core-system"
+      ],
+      "rationale": "Runs sprints, assigns tasks, tracks velocity. Coordinates infra needs with devops-lead."
+    },
+    "product-manager": {
+      "primary": "academic-section",
+      "secondary": [
+        "workplace-section",
+        "event-section"
+      ],
+      "rationale": "Defines feature specs for academic modules. Manages roadmap (workplace). Coordinates IDE/real-time features."
+    },
+    "backend-lead": {
+      "primary": "core-system",
+      "secondary": [
+        "academic-section",
+        "event-section"
+      ],
+      "rationale": "Owns API architecture and backend patterns. Reviews academic router code. Coordinates WebSocket endpoint design."
+    },
+    "frontend-lead": {
+      "primary": "academic-section",
+      "secondary": [
+        "event-section",
+        "workplace-section"
+      ],
+      "rationale": "Owns React architecture for academic pages. Reviews IDE/editor components. Mentors frontend team."
+    },
+    "devops-lead": {
+      "primary": "core-system",
+      "secondary": [
+        "event-section",
+        "workplace-section"
+      ],
+      "rationale": "Owns CI/CD, Docker, K8s. Monitors WebSocket scaling. Manages deployment processes."
+    },
+    "auth-engineer": {
+      "primary": "core-system",
+      "secondary": [],
+      "rationale": "100% core-system: JWT, RBAC, MFA, OWASP, CORS, security middleware. Auth is foundational infrastructure."
+    },
+    "api-engineer": {
+      "primary": "academic-section",
+      "secondary": [
+        "core-system"
+      ],
+      "rationale": "Builds academic CRUD endpoints. Implements API patterns that other modules follow."
+    },
+    "database-engineer": {
+      "primary": "core-system",
+      "secondary": [
+        "academic-section"
+      ],
+      "rationale": "Owns schema design, migrations, queries. Academic models are a major part of the schema."
+    },
+    "code-execution-engineer": {
+      "primary": "event-section",
+      "secondary": [
+        "core-system"
+      ],
+      "rationale": "Builds the execution engine (Docker sandbox, WASM). Core infra for real-time code execution."
+    },
+    "assessment-engineer": {
+      "primary": "academic-section",
+      "secondary": [
+        "core-system"
+      ],
+      "rationale": "Builds quiz/exam engine, gradebook, grading logic. Uses core DB schema for assessment tables."
+    },
+    "analytics-engineer": {
+      "primary": "academic-section",
+      "secondary": [
+        "core-system"
+      ],
+      "rationale": "Builds analytics dashboards and reporting. Depends on core DB aggregation queries."
+    },
+    "ui-engineer": {
+      "primary": "academic-section",
+      "secondary": [
+        "event-section"
+      ],
+      "rationale": "Builds React components for academic pages. Some components used in IDE/event UI."
+    },
+    "dashboard-engineer": {
+      "primary": "academic-section",
+      "secondary": [
+        "core-system"
+      ],
+      "rationale": "Builds teacher/student/admin dashboards. Integrates with analytics APIs (core)."
+    },
+    "ide-engineer": {
+      "primary": "event-section",
+      "secondary": [
+        "academic-section"
+      ],
+      "rationale": "Builds Monaco editor, terminal, live output streaming. Used in academic coding assignments."
+    },
+    "realtime-engineer": {
+      "primary": "event-section",
+      "secondary": [
+        "core-system"
+      ],
+      "rationale": "WebSocket endpoints, live streaming, notification delivery. Uses core infra for connection management."
+    },
+    "ai-ml-engineer": {
+      "primary": "academic-section",
+      "secondary": [
+        "core-system"
+      ],
+      "rationale": "AI tutor, code similarity, recommendations. Integrates with core grading pipeline."
+    },
+    "devops-engineer": {
+      "primary": "core-system",
+      "secondary": [
+        "event-section"
+      ],
+      "rationale": "Docker configs, CI/CD, monitoring. Monitors WebSocket and execution engine health."
+    },
+    "cloud-engineer": {
+      "primary": "core-system",
+      "secondary": [],
+      "rationale": "100% core-system: cloud infra, CDN, storage, SSL, DNS, cost optimization."
+    },
+    "qa-engineer": {
+      "primary": "workplace-section",
+      "secondary": [
+        "core-system",
+        "academic-section",
+        "event-section"
+      ],
+      "rationale": "Tests across all sections. Process owner for test strategy. Primary workplace role."
+    },
+    "technical-writer": {
+      "primary": "workplace-section",
+      "secondary": [
+        "core-system",
+        "academic-section"
+      ],
+      "rationale": "Documents architecture (core), API docs (academic), onboarding guides (workplace)."
+    }
+  }
+}

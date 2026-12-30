@@ -1,6 +1,8 @@
 import React, { useEffect, useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import { api } from '../services/api';
+import { GoogleNavBar } from '../components/common/GoogleNavBar';
+import { GoogleIcon } from '../components/common/GoogleIcon';
 
 type GoogleClassroomTab = 'stream' | 'classwork' | 'people' | 'grades';
 
@@ -257,96 +259,22 @@ export const TeacherCoursePage: React.FC = () => {
   };
 
   return (
-    <div className="min-h-screen bg-[#202124] text-[#e8eaed] font-sans flex flex-col">
-      
-      {/* ── Google Classroom Sticky Top Navigation Bar ── */}
-      <header className="sticky top-0 z-40 bg-[#202124] border-b border-[#3c4043] px-6 py-2 flex items-center justify-between">
-        <div className="flex items-center gap-4">
-          <button
-            onClick={() => navigate('/')}
-            className="w-10 h-10 rounded-full hover:bg-[#303134] flex items-center justify-center text-[#9aa0a6] hover:text-[#e8eaed] transition-colors"
-            title="Back to all classes"
-          >
-            <svg className="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M10 19l-7-7m0 0l7-7m-7 7h18" />
-            </svg>
-          </button>
-
-          <div>
-            <h1 className="text-base font-semibold text-[#e8eaed] leading-tight">
-              {courseInfo ? `${courseInfo.course_code} · ${courseInfo.course_title}` : 'Course Management'}
-            </h1>
-            <p className="text-xs text-[#9aa0a6]">
-              {courseInfo ? `${courseInfo.section_number} · ${courseInfo.semester_name}` : 'Google Classroom Course Space'}
-            </p>
-          </div>
-        </div>
-
-        {/* Center Google Classroom 4-Tabs */}
-        <div className="flex items-center gap-1 border-b border-transparent">
-          <button
-            onClick={() => setActiveTab('stream')}
-            className={`px-5 py-2 text-sm font-semibold transition-all border-b-2 ${
-              activeTab === 'stream'
-                ? 'text-[#8ab4f8] border-[#8ab4f8]'
-                : 'text-[#9aa0a6] border-transparent hover:text-[#e8eaed]'
-            }`}
-          >
-            Stream
-          </button>
-          <button
-            onClick={() => setActiveTab('classwork')}
-            className={`px-5 py-2 text-sm font-semibold transition-all border-b-2 ${
-              activeTab === 'classwork'
-                ? 'text-[#8ab4f8] border-[#8ab4f8]'
-                : 'text-[#9aa0a6] border-transparent hover:text-[#e8eaed]'
-            }`}
-          >
-            Classwork
-          </button>
-          <button
-            onClick={() => setActiveTab('people')}
-            className={`px-5 py-2 text-sm font-semibold transition-all border-b-2 ${
-              activeTab === 'people'
-                ? 'text-[#8ab4f8] border-[#8ab4f8]'
-                : 'text-[#9aa0a6] border-transparent hover:text-[#e8eaed]'
-            }`}
-          >
-            People
-          </button>
-          <button
-            onClick={() => setActiveTab('grades')}
-            className={`px-5 py-2 text-sm font-semibold transition-all border-b-2 ${
-              activeTab === 'grades'
-                ? 'text-[#8ab4f8] border-[#8ab4f8]'
-                : 'text-[#9aa0a6] border-transparent hover:text-[#e8eaed]'
-            }`}
-          >
-            Grades
-          </button>
-        </div>
-
-        {/* Right Action Icons */}
-        <div className="flex items-center gap-2">
-          <button
-            onClick={() => navigate(`/teacher/courses/${courseId}/gradebook`)}
-            className="px-3 py-1.5 rounded-lg bg-[#303134] hover:bg-[#3c4043] text-xs font-semibold text-[#8ab4f8] transition-colors"
-          >
-            📊 Open Gradebook
-          </button>
-          <button
-            onClick={() => navigate('/workspace')}
-            className="px-3 py-1.5 rounded-lg bg-[#1967d2] hover:bg-[#1557b0] text-xs font-semibold text-white transition-colors"
-          >
-            💻 Launch IDE
-          </button>
-        </div>
-      </header>
+    <div className="min-h-screen bg-[#0e131f] text-[#e2e8f0] font-sans flex flex-col selection:bg-blue-500 selection:text-white">
+      {/* ── Google Master Navigation Bar with 4-Tab Classroom Workflow ── */}
+      <GoogleNavBar
+        breadcrumbs={[
+          { label: 'Classes', href: '/' },
+          { label: courseInfo ? `${courseInfo.course_code} (${courseInfo.section_number})` : 'Course Details' },
+        ]}
+        showClassroomTabs={true}
+        activeTab={activeTab}
+        onTabChange={(tab) => setActiveTab(tab)}
+      />
 
       {/* Main Tab Views */}
-      <main className="flex-1 max-w-6xl w-full mx-auto p-6 md:p-8 space-y-6">
+      <main className="flex-1 max-w-7xl w-full mx-auto p-4 md:p-8 space-y-6">
         {error && (
-          <div className="bg-red-900/30 border border-red-700 text-red-300 px-4 py-3 rounded-xl text-xs">
+          <div className="bg-red-950/40 border border-red-800 text-red-300 px-4 py-3 rounded-2xl text-xs">
             {error}
           </div>
         )}
@@ -354,36 +282,61 @@ export const TeacherCoursePage: React.FC = () => {
         {/* ── 1. STREAM TAB ── */}
         {activeTab === 'stream' && (
           <div className="space-y-6">
-            {/* Google Classroom Hero Banner */}
-            <div className="bg-gradient-to-r from-[#1967d2] via-[#1557b0] to-[#0d47a1] rounded-2xl p-6 text-white relative shadow-xl min-h-[160px] flex flex-col justify-between overflow-hidden">
-              <div className="space-y-1 z-10">
-                <h1 className="text-2xl font-bold tracking-tight">
-                  {courseInfo?.course_code || 'CSE 4101'}: {courseInfo?.course_title || 'Distributed Systems & Microservices'}
+            {/* Google Classroom Illustrated Hero Banner with Glassmorphism */}
+            <div className="backdrop-blur-2xl bg-gradient-to-r from-blue-700 via-indigo-700 to-sky-700 rounded-3xl p-8 text-white relative shadow-2xl min-h-[190px] flex flex-col justify-between overflow-hidden border border-white/20 group">
+              {/* Decorative Geometric SVG Background Illustration */}
+              <div className="absolute right-0 top-0 bottom-0 w-1/2 opacity-20 pointer-events-none flex items-center justify-end pr-6">
+                <svg className="w-80 h-80" viewBox="0 0 200 200" fill="none">
+                  <circle cx="100" cy="100" r="80" stroke="white" strokeWidth="2" strokeDasharray="6 6" />
+                  <rect x="50" y="50" width="100" height="100" rx="20" stroke="white" strokeWidth="3" transform="rotate(25 100 100)" />
+                  <circle cx="100" cy="100" r="30" fill="white" fillOpacity="0.4" />
+                  <path d="M40 140 L160 60" stroke="white" strokeWidth="2" />
+                </svg>
+              </div>
+
+              <div className="space-y-2 z-10 max-w-2xl">
+                <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-black/20 backdrop-blur-md text-xs font-mono font-semibold border border-white/20">
+                  <span>🏛</span>
+                  <span>{courseInfo?.semester_name || 'Fall 2026 Semester'}</span>
+                  <span>·</span>
+                  <span>Section {courseInfo?.section_number || '01'}</span>
+                </div>
+                <h1 className="text-3xl font-black tracking-tight leading-snug drop-shadow-md">
+                  {courseInfo?.course_code || 'CSE 4101'}: {courseInfo?.course_title || 'Distributed Systems & Cloud Kernels'}
                 </h1>
-                <p className="text-sm text-blue-100 font-medium">
-                  {courseInfo?.section_number || 'Section 01'} · {courseInfo?.semester_name || 'Fall 2026'}
+                <p className="text-xs text-blue-100 font-medium">
+                  Ace 2.0 Academic Classroom Hub · Zero-Trust Isolated Sandbox Pods
                 </p>
               </div>
 
-              <div className="flex items-center justify-between pt-4 border-t border-white/20 z-10 text-xs">
+              <div className="flex flex-wrap items-center justify-between gap-4 pt-4 border-t border-white/20 z-10 text-xs">
                 <div className="flex items-center gap-3">
-                  <span className="bg-black/30 px-3 py-1 rounded-lg font-mono">
-                    Class Code: <strong className="text-blue-200">ace-{courseId.slice(0, 6)}</strong>
-                  </span>
+                  <div className="bg-black/30 backdrop-blur-md px-3.5 py-1.5 rounded-xl font-mono text-xs flex items-center gap-2 border border-white/10">
+                    <span className="text-slate-300">Class Invite Code:</span>
+                    <strong className="text-blue-200 tracking-wider">ace-{courseId.slice(0, 6)}</strong>
+                  </div>
                   <button
                     onClick={() => navigator.clipboard?.writeText(`ace-${courseId.slice(0, 6)}`)}
-                    className="hover:underline text-blue-200"
+                    className="hover:underline text-blue-200 font-semibold text-xs flex items-center gap-1"
                   >
-                    Copy Code
+                    <span>📋</span>
+                    <span>Copy Code</span>
                   </button>
                 </div>
 
-                <div className="flex items-center gap-2">
+                <div className="flex items-center gap-2.5">
                   <button
                     onClick={() => navigate('/arena')}
-                    className="bg-white/20 hover:bg-white/30 text-white px-3 py-1 rounded-lg font-semibold transition-colors"
+                    className="bg-white/15 hover:bg-white/25 border border-white/20 text-white px-4 py-2 rounded-xl font-bold transition-all flex items-center gap-2 shadow-lg"
                   >
-                    🏆 Open CTF Lab Arena
+                    <GoogleIcon name="trophy" className="w-4 h-4 text-amber-300" />
+                    <span>CTF Arena & Targets</span>
+                  </button>
+                  <button
+                    onClick={() => setActiveTab('classwork')}
+                    className="bg-white text-slate-900 hover:bg-slate-100 px-4 py-2 rounded-xl font-bold transition-all shadow-lg"
+                  >
+                    + Add Assignment
                   </button>
                 </div>
               </div>

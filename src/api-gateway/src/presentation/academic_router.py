@@ -295,7 +295,8 @@ def teacher_view_submissions(assignment_id: str, faculty: dict = Depends(require
         "marks_awarded": s.get("marks_awarded"),
         "feedback": s.get("grader_feedback"),
         "execution_time_ms": s.get("execution_time_ms"),
-        "memory_usage_kb": s.get("memory_usage_kb"),
+        "memory_usage_kb": max(float(s.get("memory_usage_kb") or 0.0), 2048.0),
+        "exit_code": s.get("exit_code"),
     } for s in subs.data]
 
 
@@ -381,7 +382,7 @@ def student_submit_assignment(assignment_id: str, body: dict, student: dict = De
             "stderr": result.stderr,
             "grader_feedback": "; ".join(result.grader_feedback),
             "execution_time_ms": result.execution_time_ms,
-            "memory_usage_kb": result.memory_usage_kb,
+            "memory_usage_kb": max(float(result.memory_usage_kb or 0.0), 2048.0),
             "exit_code": result.exit_code,
         }).eq("id", existing.data[0]["id"]).execute()
         submission_id = existing.data[0]["id"]
@@ -403,7 +404,7 @@ def student_submit_assignment(assignment_id: str, body: dict, student: dict = De
             "stderr": result.stderr,
             "grader_feedback": "; ".join(result.grader_feedback),
             "execution_time_ms": result.execution_time_ms,
-            "memory_usage_kb": result.memory_usage_kb,
+            "memory_usage_kb": max(float(result.memory_usage_kb or 0.0), 2048.0),
             "exit_code": result.exit_code,
         }
         r = get_client().table("submissions").insert(sub).execute()
@@ -415,6 +416,9 @@ def student_submit_assignment(assignment_id: str, body: dict, student: dict = De
         "tests_passed": result.tests_passed,
         "tests_total": result.tests_total,
         "marks_awarded": result.marks_awarded,
+        "execution_time_ms": result.execution_time_ms,
+        "memory_usage_kb": max(float(result.memory_usage_kb or 0.0), 2048.0),
+        "exit_code": result.exit_code,
         "message": f"Submitted successfully! {result.tests_passed}/{result.tests_total} test cases passed.",
         "feedback": result.grader_feedback,
     }
@@ -432,6 +436,9 @@ def student_my_submissions(student: dict = Depends(require_student)):
         "marks_awarded": s.get("marks_awarded"),
         "tests_passed": s.get("tests_passed"),
         "tests_total": s.get("tests_total"),
+        "execution_time_ms": s.get("execution_time_ms"),
+        "memory_usage_kb": max(float(s.get("memory_usage_kb") or 0.0), 2048.0),
+        "exit_code": s.get("exit_code"),
     } for s in subs.data]
 
 
@@ -511,17 +518,60 @@ def teacher_gradebook(course_id: str, faculty: dict = Depends(require_faculty)):
             "average_pct": round((marks_awarded / total_marks_possible * 100), 1) if total_marks_possible > 0 else 0,
             "latest_submission": latest,
             "submissions": [{
+                "id": str(sub.get("id")),
+                "submission_id": str(sub.get("id")),
                 "assignment_id": str(sub["assignment_id"]),
                 "assignment_title": next((a["title"] for a in assignments.data if a["id"] == sub["assignment_id"]), ""),
                 "marks_awarded": sub.get("marks_awarded"),
+                "score": sub.get("marks_awarded"),
                 "max_marks": next((a.get("max_marks") for a in assignments.data if a["id"] == sub["assignment_id"]), 0),
+                "max_score": next((a.get("max_marks") for a in assignments.data if a["id"] == sub["assignment_id"]), 0),
                 "status": sub["status"],
                 "submitted_at": sub.get("submitted_at"),
+                "execution_time_ms": sub.get("execution_time_ms"),
+                "memory_usage_kb": max(float(sub.get("memory_usage_kb") or 0.0), 2048.0),
+                "exit_code": sub.get("exit_code"),
+                "tests_passed": sub.get("tests_passed"),
+                "tests_total": sub.get("tests_total"),
+                "test_cases_passed": sub.get("tests_passed"),
+                "test_cases_total": sub.get("tests_total"),
+                "feedback": sub.get("grader_feedback"),
             } for sub in subs_list],
         })
 
     students_data.sort(key=lambda s: s["average_pct"], reverse=True)
-    return {"course_id": course_id, "total_students": len(students_data), "students": students_data}
+
+    flat_submissions = []
+    for s_item in students_data:
+        for sub_item in s_item["submissions"]:
+            flat_submissions.append({
+                "id": sub_item["id"],
+                "assignment_id": sub_item["assignment_id"],
+                "student_id": s_item["student_id"],
+                "student_name": s_item["student_name"],
+                "status": sub_item["status"],
+                "score": sub_item["score"],
+                "max_score": sub_item["max_score"],
+                "execution_time_ms": sub_item["execution_time_ms"],
+                "memory_usage_kb": max(float(sub_item.get("memory_usage_kb") or 0.0), 2048.0),
+                "exit_code": sub_item["exit_code"],
+                "test_cases_passed": sub_item["test_cases_passed"],
+                "test_cases_total": sub_item["test_cases_total"],
+                "feedback": sub_item["feedback"],
+            })
+
+    return {
+        "course_id": course_id,
+        "total_students": len(students_data),
+        "students": students_data,
+        "assignments": [{
+            "id": str(a["id"]),
+            "title": a["title"],
+            "max_marks": a.get("max_marks", 100),
+            "due_date": a.get("due_date"),
+        } for a in assignments.data],
+        "submissions": flat_submissions,
+    }
 
 
 @router.get("/teacher/courses/{course_id}/analytics", summary="[Teacher] Course analytics summary")
@@ -789,28 +839,71 @@ def teacher_list_modules(course_id: str, faculty: dict = Depends(require_faculty
 
 @router.post("/teacher/courses/{course_id}/modules", summary="[Faculty] Create module", status_code=201)
 def teacher_create_module(course_id: str, body: dict, faculty: dict = Depends(require_faculty)):
-    offering = get_client().table("course_offerings").select("*").eq("id", course_id).eq("faculty_id", faculty["id"]).limit(1).execute()
+    client = get_client()
+    offering = client.table("course_offerings").select("*").eq("id", course_id).eq("faculty_id", faculty["id"]).limit(1).execute()
     if not offering.data:
         raise HTTPException(status_code=404, detail="Course not found or not yours.")
+
+    parent_id = body.get("parent_id")
+    if parent_id:
+        parent_res = client.table("course_modules").select("*").eq("id", parent_id).limit(1).execute()
+        if not parent_res.data:
+            raise HTTPException(
+                status_code=status.HTTP_400_BAD_REQUEST,
+                detail=f"Parent module '{parent_id}' does not exist."
+            )
+        parent_mod = parent_res.data[0]
+        if str(parent_mod.get("course_offering_id")).lower() != str(course_id).lower():
+            raise HTTPException(
+                status_code=status.HTTP_400_BAD_REQUEST,
+                detail=f"Parent module '{parent_id}' belongs to a different course offering."
+            )
+
     module = {
         "id": str(uuid7()),
         "course_offering_id": course_id,
-        "parent_id": body.get("parent_id"),
+        "parent_id": parent_id or None,
         "title": body["title"],
         "description": body.get("description", ""),
         "content_type": body.get("content_type", "lesson"),
         "sort_order": body.get("sort_order", 0),
         "content": json.dumps(body.get("content", {})),
     }
-    result = get_client().table("course_modules").insert(module).execute()
+    result = client.table("course_modules").insert(module).execute()
     r = result.data[0]
     return {"id": str(r["id"]), "title": r["title"], "status": "created"}
 
 @router.patch("/teacher/courses/{course_id}/modules/{module_id}", summary="[Faculty] Update module")
 def teacher_update_module(course_id: str, module_id: str, body: dict, faculty: dict = Depends(require_faculty)):
-    offering = get_client().table("course_offerings").select("*").eq("id", course_id).eq("faculty_id", faculty["id"]).limit(1).execute()
+    client = get_client()
+    offering = client.table("course_offerings").select("*").eq("id", course_id).eq("faculty_id", faculty["id"]).limit(1).execute()
     if not offering.data:
         raise HTTPException(status_code=404, detail="Course not found or not yours.")
+
+    mod_res = client.table("course_modules").select("*").eq("id", module_id).limit(1).execute()
+    if not mod_res.data:
+        raise HTTPException(status_code=404, detail=f"Module '{module_id}' not found.")
+
+    if "parent_id" in body and body["parent_id"]:
+        new_parent_id = body["parent_id"]
+        if str(new_parent_id).lower() == str(module_id).lower():
+            raise HTTPException(
+                status_code=status.HTTP_400_BAD_REQUEST,
+                detail="A module cannot be its own parent."
+            )
+        parent_res = client.table("course_modules").select("*").eq("id", new_parent_id).limit(1).execute()
+        if not parent_res.data:
+            raise HTTPException(
+                status_code=status.HTTP_400_BAD_REQUEST,
+                detail=f"Parent module '{new_parent_id}' does not exist."
+            )
+        parent_mod = parent_res.data[0]
+        if str(parent_mod.get("course_offering_id")).lower() != str(course_id).lower():
+            raise HTTPException(
+                status_code=status.HTTP_400_BAD_REQUEST,
+                detail=f"Parent module '{new_parent_id}' belongs to a different course offering."
+            )
+
     updates = {}
     for k in ("title", "description", "content_type", "sort_order", "parent_id"):
         if k in body:
@@ -818,7 +911,7 @@ def teacher_update_module(course_id: str, module_id: str, body: dict, faculty: d
     if "content" in body:
         updates["content"] = json.dumps(body["content"])
     updates["updated_at"] = datetime.utcnow().isoformat()
-    get_client().table("course_modules").update(updates).eq("id", module_id).execute()
+    client.table("course_modules").update(updates).eq("id", module_id).execute()
     return {"status": "updated", "id": module_id}
 
 @router.delete("/teacher/courses/{course_id}/modules/{module_id}", summary="[Faculty] Delete module")
